@@ -1,4 +1,4 @@
-"""Builds the four zones of Taman Maskot as one FBX, and the matching marker file for the game.
+"""Builds the five sectors of Taman Maskot as one FBX, and the matching marker file for the game.
 
 blender --background --factory-startup --python tools/blender/build_map.py -- MAP.fbx MAP.json
 Coordinates in this script are Unity coordinates: (x, up, z) in metres. The conversion is in to_blender().
@@ -10,6 +10,9 @@ Objects that move in the game are called D_NAME and have their pivot at their pl
   Generator room    x -60..-46  z 34..46    5 m high
   Zone 3 tunnel     x -46..-2   z 40..54    3 m high, climbs from 0 to 5 m
   Zone 4 control    x -12..12   z 34..46    floor at 5 m, window to the lobby
+  Sub-levels        x -58..-8   z 72..104   floor at -8 m, two ramps up to the tunnel
+  Overseer wing     x -1..22    z 46..70    floor at 5 m
+  Prototype core    around (44, 40), radius 20, floor at 5 m
 """
 import json
 import math
@@ -31,7 +34,7 @@ kit.start()
 
 # metres covered by one repeat of the 2K texture
 TILE = {'Concrete': 3.0, 'Plaster': 2.6, 'Floor': 4.0, 'Tiles': 2.2, 'Rust': 2.0, 'Plate': 1.6, 'PaintedMetal': 2.2, 'Grate': 1.5,
-        'Corrugated': 2.6, 'Fabric': 1.6, 'Wood': 1.6, 'Dark': 1.0, 'Glass': 3.0, 'Glow': 1.0, 'Screen': 1.0}
+        'Corrugated': 2.6, 'Fabric': 1.6, 'Wood': 1.6, 'LabTiles': 2.0, 'BluePlate': 2.0, 'Damaged': 3.0, 'Moss': 3.0, 'Dark': 1.0, 'Glass': 3.0, 'Glow': 1.0, 'Screen': 1.0}
 mats = {name: bpy.data.materials.new(name) for name in TILE}
 SLOTS = list(TILE)
 CELL = 10.0
@@ -596,6 +599,10 @@ def factory():
     for x, z, f in ((-25, 13, 0), (-33, 6.8, 0.4), (-44, 6.8, 0), (-54, 11.2, 0.7), (-40, 16, 0), (-30, 25.2, 0.2), (-44, 25.2, 0.5), (-54, 27.5, 0), (-54, 20.5, 0.3)):
         lamp(x, 5.6, z, 13, 10.5, '#FFD29A' if f < 0.4 else '#D5E0C0', f, drop=1.7)
     point('lever2', -59.75, 1.35, 11.3, 90)
+    point('card1', 0, 1.12, 9.2, 0)
+    point('pad1', -17.45, 0, 8.4, 90)
+    point('card2', -23, 2.04, 3.1, 0)
+    point('reader2', -51.4, 1.35, 31.95, 180)
     point('tape', -39.3, 1.15, 28.45, 0)
     box((-39.9, 0, 28.25), (-38.7, 1.05, 28.75), 'Wood', bevel=0.02)  # a desk next to the belt
     point('bubu', -33, 0, 15.9, 0)
@@ -663,8 +670,10 @@ def tunnel():
     corridor((-45.6, 40), (-33.2, 43.2), 0, 'SN')
     corridor((-33.2, 40), (-30, 43.2), 0, 'SE')
     corridor((-33.2, 43.2), (-30, 50.8), 0, 'WE')
-    corridor((-33.2, 50.8), (-30, 54), 0, 'WN')
-    corridor((-30, 50.8), (RAMP[0], 54), 0, 'SN')
+    corridor((-33.2, 50.8), (-30, 54), 0, 'W')
+    corridor((-30, 50.8), (RAMP[0], 54), 0, 'S')
+    for a, b in ((-30, -28.2), (-25, RAMP[0])):
+        box((a, -0.3, 54), (b, h + 0.2, 54.3), 'Concrete')
     corridor((RAMP[1], 50.8), (-5.2, 54), 5, 'SN')
     corridor((-5.2, 50.8), (-2, 54), 5, 'NE')
     corridor((-5.2, 46.4), (-2, 50.8), 5, 'WE')
@@ -682,9 +691,9 @@ def tunnel():
             bmesh.ops.recalc_face_normals(mesh.bm, faces=[f for f in mesh.bm.faces if f not in before])
             tag(mesh, before, mat, False)
     # Pipes along the walls and below the roof
-    pipes([(-45.4, 2.72, 40.5), (-30.5, 2.72, 40.5), (-30.5, 2.72, 53.5), (RAMP[0], 2.72, 53.5), (RAMP[1], 7.72, 53.5), (-5.6, 7.72, 53.5)], 3, 0.2, 0.065)
+    pipes([(-45.4, 2.72, 40.5), (-30.5, 2.72, 40.5), (-30.5, 2.72, 51.2), (RAMP[0], 2.72, 51.2), (RAMP[1], 7.72, 53.5), (-5.6, 7.72, 53.5)], 3, 0.2, 0.065)
     pipes([(-45.4, 0.35, 42.95), (-33.5, 0.35, 42.95)], 1, 0.2, 0.1)
-    pipes([(-32.95, 1.3, 43.6), (-32.95, 1.3, 53.6)], 1, 0.2, 0.11)
+    pipes([(-32.95, 1.3, 43.6), (-32.95, 1.3, 53.0)], 1, 0.2, 0.11)
     pipes([(-29.6, 0.4, 51.05), (RAMP[0], 0.4, 51.05), (RAMP[1], 5.4, 51.05), (-5.4, 5.4, 51.05)], 1, 0.2, 0.09)
     for x in np.arange(-44, -34, 3.2):
         frame('z', x, 40.05, 43.15, 0, 2.85, 'Rust', 0.08, 0.18)
@@ -708,7 +717,8 @@ def control():
     box((-12, y - 0.3, 34), (12, y, 46), 'Plate')
     box((-12.4, y + 6, 33.6), (12.4, y + 6.3, 46.4), 'Corrugated')
     wall('x', 33.8, -12.4, 12.4, y, y + 6, 'Concrete', [(-8, 8, 6.1, 9)])
-    wall('x', 46.2, -12.4, 12.4, y, y + 6, 'Concrete', [(-5.2, -2, y, y + 2.9)])
+    wall('x', 46.2, -12.4, 12.4, y, y + 6, 'Concrete', [(-5.2, -2, y, y + 2.9), (5.8, 8.6, y, y + 2.7)])
+    frame('x', 46.2, 5.8, 8.6, y, y + 2.7)
     wall('z', -12.2, 34, 46, y, y + 6, 'Concrete')
     wall('z', 12.2, 34, 46, y, y + 6, 'Concrete', [(37, 43, y, y + 4.6)])
     # Window to the lobby
@@ -739,23 +749,284 @@ def control():
         box((-12, y, z - 0.8), (-11.2, y + 2.3, z + 0.8), 'PaintedMetal' if int(z) % 2 else 'Rust', bevel=0.03)
         for k in range(3):
             box((-11.2, y + 0.6 + k * 0.55, z - 0.5), (-11.17, y + 0.8 + k * 0.55, z + 0.5), 'Dark')
-    for x in (2.5, 4.4, 6.3, 8.2):
+    for x in (2.5, 4.4):
         box((x - 0.8, y, 45.2), (x + 0.8, y + 1.9, 46), 'Rust', bevel=0.03)
         box((x - 0.6, y + 1.05, 45.16), (x + 0.6, y + 1.65, 45.2), 'Dark')
     pipes([(-11.6, y + 5.2, 34.5), (-11.6, y + 5.2, 45.5)], 4)
     pipes([(-11.5, y + 5.4, 45.5), (11.5, y + 5.4, 45.5)], 3)
     # Behind the exit gate
-    box((12, y - 0.3, 37), (22, y, 43), 'Floor')
-    box((12.4, y + 4.6, 36.8), (22, y + 4.9, 43.2), 'Concrete')
+    box((12, y - 0.3, 37), (24.4, y, 43), 'Floor')
+    box((12.4, y + 4.4, 36.8), (24.6, y + 4.9, 43.2), 'Concrete')
     for z in (36.8, 43):
-        box((12.4, y - 0.3, z), (22, y + 4.9, z + 0.2), 'Concrete')
-    box((22, y - 0.3, 36.8), (22.2, y + 4.9, 43.2), 'Glow')
+        box((12.4, y - 0.3, z), (24.6, y + 4.9, z + 0.2), 'Concrete')
     for x, z, f in ((-7, 40, 0.3), (0, 40, 0), (7, 40, 0.1)):
         lamp(x, y + 4, z, 10, 9.5, '#FFC48C', f, drop=2)
     point('door', -1.3, 6.35, 45.75, 180)
-    point('main', 9.6, 6.35, 45.75, 180)
+    point('main', 10.4, 6.35, 45.75, 180)
+    alarm_lamp(18, y + 4.2, 40, '#FFB46A', 8, 9, 0.2)
     point('exit', 15, 5, 40, 90)
     point('control', -3.6, 5, 44.6, 180)
+
+
+# --------------------------------------------------------------- sector tools
+def slope(x0, x1, z0, z1, y0, y1, h=3.0, floor='Plate', side='Concrete', n=4):
+    """A sloped corridor along z with floor, roof and both walls."""
+    for i in range(n):
+        a, b = (z0 + (z1 - z0) * k / n for k in (i, i + 1))
+        ya, yb = (y0 + (y1 - y0) * k / n for k in (i, i + 1))
+        for lo, hi, p, q, mat in ((-0.3, 0, x0, x1, floor), (h, h + 0.25, x0, x1, side), (-0.3, h + 0.25, x0 - 0.3, x0, side), (-0.3, h + 0.25, x1, x1 + 0.3, side)):
+            mesh = target(((p + q) / 2, (ya + yb) / 2, (a + b) / 2), None, zone)
+            before = set(mesh.bm.faces)
+            v = [mesh.bm.verts.new(to_blender((x, y + k, z))) for x in (p, q) for z, y in ((a, ya), (b, yb)) for k in (lo, hi)]
+            for f in ((0, 1, 3, 2), (4, 5, 7, 6), (0, 1, 5, 4), (2, 3, 7, 6), (0, 2, 6, 4), (1, 3, 7, 5)):
+                mesh.bm.faces.new([v[k] for k in f])
+            bmesh.ops.recalc_face_normals(mesh.bm, faces=[f for f in mesh.bm.faces if f not in before])
+            tag(mesh, before, mat, False)
+
+
+def alarm_lamp(x, y, z, color='#FF2A18', power=5, reach=7, flicker=0.0):
+    box((x - 0.12, y, z - 0.12), (x + 0.12, y + 0.14, z + 0.12), 'Dark')
+    tube([(x, y, z), (x, y - 0.14, z)], [0.09, 0.05], 'Glow', sides=10)
+    data['lights'].append(dict(pos=[x, y - 0.3, z], power=power, reach=reach, color=color, flicker=flicker))
+
+
+def specimen(x, y, z, seed, broken=False):
+    """A glass tank on a steel foot. Something with a mascot's head hangs inside."""
+    local = np.random.default_rng(seed)
+    tube([(x, y, z), (x, y + 0.45, z)], [0.95, 0.85], 'Rust', sides=18)
+    tube([(x, y + 0.45, z), (x, y + 0.55, z)], 0.90, 'PaintedMetal', sides=18)
+    tube([(x, y + 2.75, z), (x, y + 3.05, z)], [0.90, 0.70], 'Rust', sides=18)
+    tube([(x, y + 3.05, z), (x, y + 3.98, z)], 0.16, 'Rust', sides=8)
+    for a in np.linspace(0, 2 * math.pi, 5)[:-1] + local.uniform(0, 1.5):
+        px, pz = x + math.cos(a) * 0.84, z + math.sin(a) * 0.84
+        tube([(px, y + 0.5, pz), (px, y + 2.8, pz)], 0.035, 'PaintedMetal', sides=6)
+    if broken:
+        debris(x, y, z + 0.8, 1.1, 10, 'Glass', (0.04, 0.14))
+        ring(x, z, 0.76, 0.79, y + 0.5, y + 1.0, 'Glass', 16, tuple(local.choice(16, 7, False)))
+        return
+    ring(x, z, 0.76, 0.79, y + 0.5, y + 2.8, 'Glass', 16)
+    lean = local.uniform(-0.12, 0.12)
+    tube([(x, y + 0.9, z), (x + lean, y + 1.35, z), (x + lean, y + 1.75, z)], [0.10, 0.26, 0.15], 'Fabric', sides=10)
+    tube([(x + lean, y + 1.72, z), (x + lean, y + 1.95, z), (x + lean, y + 2.25, z), (x + lean, y + 2.38, z)], [0.12, 0.27, 0.25, 0.08], 'Fabric', sides=12)
+    for s in (-1, 1):
+        tube([(x + lean + s * 0.16, y + 2.25, z), (x + lean + s * 0.24, y + 2.55, z)], [0.10, 0.05], 'Fabric', sides=8)
+        tube([(x + lean + s * 0.2, y + 1.6, z), (x + s * 0.36, y + 1.2, z + 0.1), (x + s * 0.3, y + 0.8, z + 0.05)], [0.07, 0.06, 0.03], 'Fabric', sides=7)
+        tube([(x + s * 0.07, y + 0.95, z), (x + s * 0.12, y + 0.62, z)], [0.09, 0.05], 'Fabric', sides=7)
+    tube([(x + lean, y + 2.35, z), (x, y + 2.8, z)], 0.02, 'Dark', sides=5)
+
+
+def machine(x, y, z, w, d, h, seed):
+    """A cabinet with vents, dials and cable stubs."""
+    local = np.random.default_rng(seed)
+    box((x - w / 2, y, z - d / 2), (x + w / 2, y + h, z + d / 2), 'BluePlate', bevel=0.03)
+    box((x - w / 2 - 0.03, y, z - d / 2 - 0.03), (x + w / 2 + 0.03, y + 0.12, z + d / 2 + 0.03), 'Rust', bevel=0.02)
+    for s in (-1, 1):
+        for k in range(5):
+            box((x - w * 0.36, y + 0.3 + k * 0.11, z + s * (d / 2 + 0.012) - 0.012), (x + w * 0.36, y + 0.35 + k * 0.11, z + s * (d / 2 + 0.012) + 0.012), 'Dark')
+        for k in range(4):
+            px, py = x + local.uniform(-0.38, 0.38) * w, y + h * local.uniform(0.6, 0.92)
+            box((px - 0.04, py - 0.03, z + s * d / 2 - 0.02), (px + 0.04, py + 0.03, z + s * d / 2 + 0.02), 'Glow' if local.random() < 0.45 else 'Dark')
+
+
+# ------------------------------------------------------ sector 3: sub-levels
+def labs():
+    """Eight metres below the foundry. Two ramps join it to the tunnel."""
+    global zone
+    zone = 'Z5'
+    y, h = -8.0, 4.0
+    slope(-33.2, -30, 54, 72, 0, y)
+    slope(-28.2, -25, 54, 72, 0, y)
+    x0, x1, z0, z1 = -58.0, -8.0, 72.0, 104.0
+    box((x0, y - 0.3, z0), (x1, y, 76), 'Damaged')
+    box((x0, y - 0.3, 76), (-40, y, z1), 'LabTiles')
+    box((-40, y - 0.3, 76), (-24, y, z1), 'Grate')
+    box((-24, y - 0.3, 76), (x1, y, z1), 'LabTiles')
+    box((x0 - 0.3, y + h, z0 - 0.3), (x1 + 0.3, y + h + 0.3, z1 + 0.3), 'Concrete')
+    wall('x', z0 - 0.15, x0 - 0.3, x1 + 0.3, y, y + h, 'Moss', [(-33.2, -30, y, y + 3.0), (-28.2, -25, y, y + 3.0)], thick=0.3)
+    wall('x', z1 + 0.15, x0 - 0.3, x1 + 0.3, y, y + h, 'Moss', thick=0.3)
+    wall('z', x0 - 0.15, z0, z1, y, y + h, 'Moss', thick=0.3)
+    wall('z', x1 + 0.15, z0, z1, y, y + h, 'Moss', thick=0.3)
+    # The rooms, each with several ways out, so that a chase never ends in a corner
+    holes = [(-55, -52.4, y, y + 2.7), (-45, -42.4, y, y + 2.7), (-36, -33.4, y, y + 2.7), (-28.6, -26, y, y + 2.7), (-21, -18.4, y, y + 2.7), (-12.6, -10, y, y + 2.7)]
+    wall('x', 76, x0, x1, y, y + h, 'LabTiles', holes, thick=0.3)
+    for a, b, _, _ in holes:
+        frame('x', 76, a, b, y, y + 2.7, 'BluePlate', 0.14, 0.42)
+    for x in (-40, -24):
+        gaps = [(79, 81.6, y, y + 2.7), (91, 93.6, y, y + 2.7), (100, 102.6, y, y + 2.7)]
+        wall('z', x, 76, z1, y, y + h, 'LabTiles', gaps, thick=0.3)
+        for a, b, _, _ in gaps:
+            frame('z', x, a, b, y, y + 2.7, 'BluePlate', 0.14, 0.42)
+    # Specimen hall
+    k = 0
+    for z in (81.5, 86.5, 91.5, 96.5):
+        for x in (-54.6, -50.2, -45.8):
+            specimen(x, y, z, 300 + k, broken=k in (4, 9))
+            k += 1
+    # Pump hall: tall machines and pipes through the room
+    for i, (x, z) in enumerate(((-36.6, 84), (-32, 84), (-27.4, 84), (-36.6, 89.4), (-27.4, 89.4), (-36.6, 96), (-32, 96), (-27.4, 96))):
+        machine(x, y, z, 1.9, 1.3, 2.5, 400 + i)
+        pipes([(x, y + 2.5, z), (x, y + 3.6, z)], 2, 0.35, 0.09)
+    pipes([(-39.5, y + 3.55, 84), (-24.5, y + 3.55, 84)], 3)
+    pipes([(-39.5, y + 3.55, 96), (-24.5, y + 3.55, 96)], 3)
+    tube([(-32, y, 90), (-32, y + 0.7, 90)], [1.9, 1.75], 'Rust', sides=22)
+    tube([(-32, y + 0.7, 90), (-32, y + 0.74, 90)], 1.5, 'Dark', sides=22)
+    # Surgery and records
+    for x, z in ((-19.5, 82), (-19.5, 87), (-13, 84.5)):
+        box((x - 0.45, y + 0.78, z - 1.05), (x + 0.45, y + 0.88, z + 1.05), 'BluePlate', bevel=0.03)
+        for sx in (-0.36, 0.36):
+            for sz in (-0.9, 0.9):
+                tube([(x + sx, y, z + sz), (x + sx, y + 0.8, z + sz)], 0.03, 'Rust', sides=6)
+        box((x - 0.36, y + 0.88, z - 0.8), (x + 0.36, y + 1.0, z + 0.85), 'Fabric', turn=(0, 4, 0), bevel=0.04)
+        tube([(x, y + h, z), (x, y + 2.35, z), (x + 0.3, y + 2.1, z)], 0.03, 'Rust', sides=6)
+        tube([(x + 0.3, y + 2.12, z), (x + 0.3, y + 2.0, z)], [0.12, 0.32], 'PaintedMetal', sides=14)
+    for z in (94, 97.2, 100.4):
+        rack(-21.5, z, 5.4, 'x', 2, int(z))
+    for i in range(5):
+        machine(-9.1, y, 79.5 + i * 2.2, 1.4, 1.6, 2.1, 430 + i)
+    # The corridor
+    for x in np.arange(-56, -9, 6.0):
+        frame('z', x, 72.05, 75.8, y, y + 3.7, 'Rust', 0.1, 0.24)
+    pipes([(x0 + 0.2, y + 3.6, 72.6), (x1 - 0.2, y + 3.6, 72.6)], 3)
+    for x, z, r in ((-49, 74, 0.9), (-15, 74.3, 1.1), (-42.4, 98.5, 1.0), (-30.4, 99.5, 1.2), (-15.5, 91, 1.0), (-56.5, 101, 0.9)):
+        debris(x, y, z, r, 9)
+    cold, green = '#BFE3FF', '#8CFFB0'
+    for x, z, c, f in ((-52, 74, cold, 0.5), (-38, 74, cold, 0), (-20, 74, cold, 0.3), (-52.4, 84, green, 0), (-48, 89, green, 0.2), (-52.4, 94, green, 0), (-44, 101, cold, 0.6),
+                       (-34.3, 80, cold, 0.4), (-32, 87, '#FFB46A', 0), (-29.7, 93, cold, 0.5), (-34, 100.5, '#FFB46A', 0), (-19.5, 84.5, '#E8F4FF', 0), (-13, 80, cold, 0.4), (-14, 90, '#E8F4FF', 0.6), (-13, 99, cold, 0)):
+        lamp(x, y + 3.3, z, 10, 9.5, c, f, drop=0.7)
+    for z in (59, 66):
+        for x in (-31.6, -26.6):
+            alarm_lamp(x, 2.55 - (z - 54) * 8 / 18, z, power=6, reach=8, flicker=0.2)
+    point('labswitch', -30.25, -0.2, 58.2, 270)
+    point('labs', -31.6, y, 73.8, 0)
+    point('valve1', -57.75, y + 1.35, 89, 90)
+    point('valve2', -32, y + 1.35, 103.75, 180)
+    point('valve3', -8.25, y + 1.35, 96, 270)
+    point('pad3', -16.2, y, 103.45, 180)
+    point('card3', -13, y + 1.06, 84.2, 0)
+    point('reader3', -23.9, y + 1.35, 72.25, 0)
+    point('crawler', -48, y, 98.8, 180)
+    point('escape3', -26.6, 0, 52.4, 90)
+
+
+# ------------------------------------------------- sector 4: the overseer wing
+def overseer():
+    """Servers, holding cells and the office behind the control room."""
+    global zone
+    zone = 'Z6'
+    y, h = 5.0, 4.4
+    x0, x1, z0, z1 = -1.4, 22.0, 46.6, 70.0
+    box((x0, y - 0.3, z0 - 0.4), (x1, y, z1), 'Plate')
+    box((x0 - 0.3, y + h, z0 - 0.2), (x1 + 0.3, y + h + 0.3, z1 + 0.3), 'Concrete')
+    wall('x', z0 + 0.0, 12.0, x1 + 0.3, y, y + h, 'Concrete', thick=0.3)
+    wall('x', z1 + 0.15, x0 - 0.3, x1 + 0.3, y, y + h, 'Concrete', thick=0.3)
+    wall('z', x0 - 0.0, z0, z1, y, y + h, 'Concrete', thick=0.3)
+    wall('z', x1 + 0.15, z0, z1, y, y + h, 'Concrete', thick=0.3)
+    # The server hall: rows of cabinets
+    for row, z in enumerate((49.6, 52.6, 55.6)):
+        for i in range(9):
+            x = 1.6 + i * 2.2
+            if (row, i) in ((0, 3), (1, 6), (2, 2), (1, 2), (0, 7)):
+                continue
+            machine(x, y, z, 1.9, 0.9, 2.3, 500 + row * 10 + i)
+    pipes([(x0 + 0.3, y + 4.0, 51.1), (x1 - 0.3, y + 4.0, 51.1)], 4)
+    pipes([(x0 + 0.3, y + 4.0, 54.1), (x1 - 0.3, y + 4.0, 54.1)], 4)
+    # Holding cells on both ends, the office in the middle
+    gaps = [(0.4, 2.8, y, y + 2.6), (8.0, 11.4, y, y + 2.6), (17.6, 20.0, y, y + 2.6)]
+    wall('x', 60, x0, x1, y, y + h, 'Concrete', gaps, thick=0.3)
+    for a, b, _, _ in gaps:
+        frame('x', 60, a, b, y, y + 2.6, 'Rust', 0.16, 0.44)
+    for x in (4.2, 15.6):
+        wall('z', x, 60, z1, y, y + h, 'Concrete', [(66.2, 68.8, y, y + 2.6)], thick=0.3)
+        frame('z', x, 66.2, 68.8, y, y + 2.6, 'Rust', 0.14, 0.42)
+    for a, b in ((x0 + 0.2, 4.0), (15.8, x1 - 0.2)):  # bars that hang open
+        for k in np.arange(a + 0.2, b, 0.32):
+            if (k - a) % 2.4 > 1.1:
+                tube([(k, y, 64.6), (k, y + h, 64.6)], 0.028, 'Rust', sides=6)
+        box((a, y + 2.7, 64.55), (b, y + 2.8, 64.65), 'Rust')
+        box((a + 0.3, y + 0.42, 62.6), (a + 2.2, y + 0.5, 63.5), 'Rust', bevel=0.02)
+        box((a + 0.3, y + 0.5, 62.6), (a + 2.2, y + 0.64, 63.5), 'Fabric', bevel=0.04)
+    # The Director's desk and a wall of dead screens
+    box((7.2, y + 0.72, 66.0), (12.6, y + 0.82, 67.3), 'Wood', bevel=0.02)
+    for x in (7.5, 12.3):
+        box((x - 0.2, y, 66.1), (x + 0.2, y + 0.72, 67.2), 'Wood', bevel=0.02)
+    for r in range(3):
+        for c in range(6):
+            x = 6.3 + c * 1.45
+            box((x - 0.64, y + 0.95 + r * 1.05, 69.55), (x + 0.64, y + 1.90 + r * 1.05, 70.0), 'Dark', bevel=0.04)
+            box((x - 0.54, y + 1.05 + r * 1.05, 69.52), (x + 0.54, y + 1.80 + r * 1.05, 69.56), 'Glow' if (r * 5 + c * 3) % 7 == 2 else 'Dark')
+    crate(18.6, y, 58.2, 0.9, 20)
+    crate(0.4, y, 58.4, 0.8, 35)
+    for x, z in ((10.5, 58.3), (18.4, 67.8), (1.2, 68.6)):
+        debris(x, y, z, 0.9, 8)
+    for x, z, c, f in ((3, 51.1, '#9FD0FF', 0.2), (11, 51.1, '#9FD0FF', 0), (18.5, 54.1, '#9FD0FF', 0.5), (6, 58, '#FFC48C', 0), (15.5, 58, '#FFC48C', 0.4), (1.4, 63, '#D5E0C0', 0.6), (18.8, 63, '#D5E0C0', 0.2), (9.9, 64, '#FF8A60', 0)):
+        lamp(x, y + 3.6, z, 10, 9.5, c, f, drop=0.8)
+    point('lever4', 21.75, y + 1.35, 53, 270)
+    point('lever5', 0.6, y + 1.35, 69.75, 180)
+    point('lever6', 21.75, y + 1.35, 68, 270)
+    point('pad4', 9.9, y, 68.95, 180)
+    point('warden', 11, y, 58.2, 0)
+
+
+# ------------------------------------------------- sector 5: the prototype core
+def core():
+    global zone
+    zone = 'Z7'
+    y, cx, cz = 5.0, 44.0, 40.0
+    ring(cx, cz, 7.6, 20.6, y - 0.4, y, 'Damaged', 24)
+    ring(cx, cz, 7.4, 7.9, y - 0.45, y + 0.12, 'Rust', 24)
+    ring(cx, cz, 0, 7.6, y - 9.3, y - 9, 'Rust', 24)
+    ring(cx, cz, 7.6, 7.9, y - 9, y - 0.4, 'Concrete', 24)
+    ring(cx, cz, 20.0, 20.6, y, y + 4.4, 'Concrete', 24, (6, 18))
+    ring(cx, cz, 20.0, 20.6, y + 4.4, y + 14, 'Moss', 24)
+    ring(cx, cz, 0, 20.6, y + 14, y + 14.4, 'Corrugated', 24)
+    ring(cx, cz, 19.7, 20.1, y + 4.4, y + 4.9, 'Rust', 24)
+    rim = [(cx + math.sin(a) * 8.1, cz - math.cos(a) * 8.1) for a in np.linspace(0, 2 * math.pi, 25)]
+    rail(rim, y)
+    # The core: a spine of rings, cables and hanging mascot heads above the pit
+    for i, r in enumerate((3.4, 2.6, 2.0, 2.4, 3.0)):
+        k = y - 5 + i * 3.6
+        tube([(cx, k - 0.35, cz), (cx, k + 0.35, cz)], [r, r * 0.92], 'Rust', sides=26)
+        tube([(cx, k + 0.35, cz), (cx, k + 0.55, cz)], r * 0.7, 'Glow', sides=26)
+    tube([(cx, y - 9, cz), (cx, y + 14, cz)], 1.1, 'BluePlate', sides=20)
+    local = np.random.default_rng(77)
+    for i in range(16):
+        a, r = i / 16 * 2 * math.pi, local.uniform(3.6, 6.2)
+        x, z, low = cx + math.cos(a) * r, cz + math.sin(a) * r, y + local.uniform(1.8, 7)
+        tube([(x, y + 14, z), (x + 0.3, (y + 14 + low) / 2, z), (x, low + 0.4, z)], 0.035, 'Dark', sides=5)
+        tube([(x, low + 0.45, z), (x, low + 0.2, z), (x, low - 0.12, z), (x, low - 0.32, z)], [0.10, 0.34, 0.32, 0.12], 'Fabric', sides=12)
+        for s in (-1, 1):
+            tube([(x + s * 0.2, low + 0.3, z), (x + s * 0.3, low + 0.62, z)], [0.12, 0.05], 'Fabric', sides=7)
+    # Buttresses break the view and give cover
+    for i in range(8):
+        a = (i + 0.5) / 8 * 2 * math.pi
+        x, z = cx + math.cos(a) * 14, cz + math.sin(a) * 14
+        box((x - 0.8, y, z - 0.8), (x + 0.8, y + 14, z + 0.8), 'Concrete', bevel=0.12)
+        box((x - 0.95, y, z - 0.95), (x + 0.95, y + 0.4, z + 0.95), 'Rust', bevel=0.03)
+        box((x - 0.86, y + 2.4, z - 0.86), (x + 0.86, y + 2.55, z + 0.86), 'Rust')
+        tube([(x + 0.9, y + 0.4, z), (x + 0.9, y + 13.8, z)], 0.09, 'Rust', sides=8)
+        debris(x + 1.4, y, z + 0.6, 0.8, 5)
+    for i in range(12):  # cabinets along the wall
+        a = (i + 0.5) / 12 * 2 * math.pi
+        if abs(math.sin(a)) < 0.3:
+            continue
+        machine(cx + math.cos(a) * 18.2, y, cz + math.sin(a) * 18.2, 1.5, 1.2, 2.2, 600 + i)
+    # The way out
+    box((63.4, y - 0.3, 37), (78, y, 43), 'Floor')
+    box((63.8, y + 4.4, 36.8), (78, y + 4.7, 43.2), 'Concrete')
+    for z in (36.8, 43):
+        box((63.6, y - 0.3, z), (78, y + 4.7, z + 0.2), 'Concrete')
+    box((78, y - 0.3, 36.8), (78.2, y + 4.7, 43.2), 'Glow')
+    for i in range(8):
+        a = i / 8 * 2 * math.pi + 0.2
+        alarm_lamp(cx + math.cos(a) * 17, y + 5.2, cz + math.sin(a) * 17, '#FF5A30' if i % 2 else '#FFB46A', 14, 12, 0.25 * (i % 3 == 1))
+    for dx, dz in ((0, 9), (0, -9), (9, 0), (-9, 0)):
+        alarm_lamp(cx + dx, y + 7, cz + dz, '#FF3A20', 14, 13)
+    point('lock1', 44, y + 1.35, 21.0, 0)
+    point('lock2', 57.6, y + 1.35, 54.0, 225)
+    point('lock3', 30.4, y + 1.35, 54.0, 135)
+    point('core', 44, y + 1.35, 58.9, 180)
+    point('prototype', 58, y, 40, 270)
+    point('core_in', 25.5, y, 40, 90)
 
 
 # ---------------------------------------------------------- moving objects
@@ -786,6 +1057,11 @@ def movers():
     slab(dynamic('D_ControlDoor', (-3.6, 5, 46.2)), 'x', -5.2, -2, 2.9)
     slab(dynamic('D_ExitN', (12.2, 5, 41.5)), 'z', 40, 43, 4.6, 5)
     slab(dynamic('D_ExitS', (12.2, 5, 38.5)), 'z', 37, 40, 4.6, 5)
+    slab(dynamic('D_FoundryGate', (-19, 0, 12.5)), 'z', 10, 15, 4, 4)
+    slab(dynamic('D_LabDoor', (-31.6, 0, 54.15)), 'x', -33.2, -30, 3.0)
+    slab(dynamic('D_Bulkhead', (-30, 0, 52.4)), 'z', 50.8, 54, 3.0)
+    slab(dynamic('D_LabExit', (-26.6, -8, 71.85)), 'x', -28.2, -25, 3.0)
+    slab(dynamic('D_CoreExit', (64, 5, 40)), 'z', 37, 43, 4.4, 4)
     for i, (x, y) in enumerate(((-40.5, 0), (-27.4, 0), (-6.6, 5))):
         z0 = 40 if i == 0 else 50.8
         name = dynamic('D_Barrier%d' % i, (x, y, z0 + 1.6))
@@ -846,10 +1122,15 @@ factory()
 generator()
 tunnel()
 control()
+labs()
+overseer()
+core()
 movers()
 # Shop dummies. The first one in the game's list (generator room) and one of the others is the Mimic.
 data['mannequins'] += [[-9.2, 0, 15.5, 140], [9.6, 0, 11.6, 230], [-15.8, 0, 28.6, 150], [16.4, 5, 5.5, 330], [-28, 0, 7.0, 90], [-47.6, 0, 16.0, 270], [-51.5, 0, 25.2, 60]]
-data['hides'] = [[-17.75, 0, 21.5, 90], [17.75, 0, 14.5, 270], [-24.5, 0, 0.35, 0], [-59.75, 0, 21.0, 90], [-20.35, 0, 27.0, 270], [-17.75, 5, 14, 90]]
+data['hides'] = [[-17.75, 0, 21.5, 90], [17.75, 0, 14.5, 270], [-24.5, 0, 0.35, 0], [-59.75, 0, 21.0, 90], [-20.35, 0, 27.0, 270], [-17.75, 5, 14, 90],
+                 [-57.7, -8, 78.5, 90], [-40.45, -8, 87, 270], [-24.45, -8, 87, 270], [-23.55, -8, 90, 90], [-8.35, -8, 102, 270], [-50, -8, 72.4, 0],
+                 [-1.0, 5, 53, 90], [21.7, 5, 49, 270], [14.5, 5, 59.6, 180], [5.6, 5, 60.4, 0], [30.8, 5, 26.8, 45], [57.2, 5, 26.8, 315]]
 
 made = [finish('%s_%d_%d_%d' % key, mesh) for key, mesh in sorted(chunks.items())]
 made += [finish(name, mesh) for name, mesh in moving.items()]

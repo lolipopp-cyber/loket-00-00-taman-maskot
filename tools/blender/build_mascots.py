@@ -1,7 +1,7 @@
 """Sculpts, bakes, rigs and exports the mascots.
 
 blender --background --factory-startup --python tools/blender/build_mascots.py -- NAME OUT [--preview FOLDER] [--draft]
-NAME: Bubu, Mimic, Kucing, Dino, Raja, Ulat or UlatSegment. OUT: the Assets/Models folder.
+NAME: Bubu, Mimic, Crawler, Warden, Prototype, Kucing, Dino, Raja, Ulat or UlatSegment. OUT: the Assets/Models folder.
 Coordinates are (x, front, up) in metres, with the feet at up = 0.
 """
 import math
@@ -1015,7 +1015,266 @@ def mimic():
     return bones
 
 
-BUILD = {'Mimic': mimic, 'Bubu': bubu, 'Kucing': kucing, 'Dino': dino, 'Raja': raja, 'Ulat': ulat, 'UlatSegment': ulat_segment}
+def crawler():
+    """What the Sub-Levels made of a caterpillar mascot: a starved body on four long arms, with a face that hangs upside down."""
+    m = common()
+    hide = skin('Hide', hexa('6F7A5A'), hexa('12140C'), rough=0.62, grime=1.0, stains=0.8, stain=(0.10, 0.02, 0.02), bump=0.6, scale=1.6)
+    pale = skin('Pale', hexa('A89C80'), hexa('2A1E16'), rough=0.45, grime=0.9, stains=0.6, bump=0.45, scale=2)
+    band = skin('Band', hexa('8E1A14'), hexa('1C0606'), rough=0.9, grime=0.9, weave=0.5, bump=0.5)
+    lamp = skin('IrisGreen', (0.5, 0.95, 0.35), rough=0.2, grime=0, glow=(0.35, 1.0, 0.25))
+    v = 1.5 if DRAFT else 1
+
+    def body(p):
+        # Vertebrae push through a back that runs from the hips to the shoulders
+        d = ellipsoid(p, (0, -0.62, 0.78), (0.20, 0.24, 0.17))
+        d = union(d, capsule(p, (0, -0.60, 0.80), (0, 0.05, 0.96), 0.115, 0.15), 0.12)
+        d = union(d, ellipsoid(p, (0, 0.18, 0.96), (0.26, 0.30, 0.22)), 0.12)
+        for s in (-1, 1):
+            d = union(d, ellipsoid(p, (s * 0.24, 0.24, 0.98), (0.12, 0.13, 0.12)), 0.08)
+            d = union(d, ellipsoid(p, (s * 0.15, -0.62, 0.76), (0.12, 0.14, 0.12)), 0.08)
+        for i in range(12):
+            y = -0.70 + i * 0.09
+            top = np.interp(y, [-0.7, -0.4, 0.05, 0.4], [0.93, 0.93, 1.12, 1.17])
+            d = union(d, ellipsoid(p, (0, y, top), (0.035, 0.030, 0.055)), 0.035)
+        ribs = smooth(p[..., 1], -0.12, 0.0) * smooth(p[..., 1], 0.42, 0.30) * smooth(np.abs(p[..., 0]), 0.03, 0.10)
+        d = d - 0.020 * ribs * np.sin(p[..., 1] * 78 + p[..., 2] * 14)
+        return d + noise(p, 6, 201) * 0.014 + noise(p, 17, 202) * 0.005 + cracks(p, 4, 0.024, 203, 0.03, 0.5)
+
+    sculpt('Body', body, (-0.48, -0.98, 0.50), (0.48, 0.62, 1.30), 0.0105 * v, 9000, [hide, pale], lambda c: np.where(c[:, 2] < 0.80 + noise(c.astype(np.float32), 7, 204) * 0.08, 1, 0), lambda q: {'Spine': smooth(q[:, 1], -0.40, -0.12), 'Root': 1 - smooth(q[:, 1], -0.40, -0.12)})
+    # The torn collar of the park uniform
+    tube('Collar', [(0.20 * math.cos(a), 0.44 + 0.05 * math.sin(a), 1.00 + 0.19 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 26)], 0.034, [band], 'Spine', 8, False)
+    for i in range(9):
+        a = i / 9 * 6.28
+        tube('Rag', [(0.20 * math.cos(a), 0.45, 1.0 + 0.19 * math.sin(a)), (0.23 * math.cos(a), 0.47, 0.90 + 0.19 * math.sin(a)), (0.24 * math.cos(a), 0.46, 0.80 + 0.18 * math.sin(a))], [0.026, 0.020, 0.004], [band], 'Spine', 5)
+    # A long bent neck
+    sculpt('Neck', lambda p: union(capsule(p, (0, 0.38, 1.02), (0, 0.62, 1.16), 0.085, 0.062), capsule(p, (0, 0.62, 1.16), (0, 0.80, 1.10), 0.062, 0.058), 0.05) + 0.008 * np.sin(p[..., 1] * 90) + noise(p, 16, 205) * 0.006,
+           (-0.18, 0.24, 0.86), (0.18, 0.94, 1.32), 0.0080 * v, 1800, [hide], None, 'Neck')
+    head = Head((0, 0.92, 1.05), 0.80, [(-0.165, 0.10, 0.098), (0.150, 0.085, 0.125), (0.02, 0.215, 0.055)], grin=1.7, mouth=-0.15, brow=0.030, hole=(-0.30, 0.02, 0.25, 0.10), seed=220, open=38, cheeks=0.8, bones=('Head', 'Jaw'),
+                flay=((0.24, 0.24, -0.06), (0.20, 0.30, 0.24)), bulge=(0.55, 0.70, 0.62))
+    head.build(m, hide, teeth=17, fang=0.150, spread=78, iris=[lamp, lamp, lamp], tris=9000)
+    head.needles(m, 21, 0.100, 11)
+    head.strands(m, 13, 12)
+    # Broken feelers
+    for s, bend in ((-1, 0.10), (1, -0.05)):
+        tube('Feeler', [(s * (0.10 + 0.16 * t), 0.90 - 0.10 * t, 1.33 + 0.36 * t - 0.34 * t * t * (1.6 if s > 0 else 1)) for t in np.linspace(0, 1, 12)], np.linspace(0.026, 0.008, 12), [hide], 'Head', 7)
+        ball('Bulb', (s * 0.26, 0.80, 1.35 + bend * 0.2), 0.036, [pale], 'Head', None, 12)
+    # Four limbs that end in long hands. The front pair is much longer.
+    F = ((0.27, 0.24, 0.98), (0.66, 0.36, 1.10), (0.62, 0.66, 0.22))
+    B = ((0.17, -0.62, 0.78), (0.56, -0.74, 0.98), (0.50, -0.86, 0.22))
+    for upper, lower, pts, k in (('Arm', 'Fore', F, 1.35), ('Leg', 'Shin', B, 1.05)):
+        for side, s in (('R', 1), ('L', -1)):
+            a, b, c = [np.array((s * q[0], q[1], q[2])) for q in pts]
+            seed = 240 + ord(side) + len(upper) * 7 + int(k * 10)
+
+            def limb(p):
+                d = union(capsule(p, a, b, 0.074, 0.050), capsule(p, b, c, 0.052, 0.034), 0.03)
+                d = union(d, ellipsoid(p, b, (0.066, 0.066, 0.066)), 0.03)
+                return d + 0.004 * np.sin(p[..., 2] * 80) + noise(p, 13, seed) * 0.008 + cracks(p, 7, 0.012, seed + 1, 0.04, 0.3)
+
+            pts3 = np.array([a, b, c])
+            # The plane that halves the angle at the joint
+            axis = (b - a) / np.linalg.norm(b - a) + (c - b) / np.linalg.norm(c - b)
+            axis /= np.linalg.norm(axis)
+
+            def weights(q, b=b, axis=axis, upper=upper, lower=lower, side=side):
+                w = 1 - smooth((q - b) @ axis, -0.05, 0.03)
+                return {upper + side: w, lower + side: 1 - w}
+
+            sculpt(upper + side, limb, pts3.min(0) - 0.12, pts3.max(0) + 0.12, 0.0090 * v, 2000, [hide], None, weights)
+
+            def paw(p):
+                d = union(capsule(p, c, c + (0, 0.03, -0.10), 0.034, 0.044), ellipsoid(p, c + (0, 0.06, -0.14), (0.062 * k, 0.075 * k, 0.036)), 0.03)
+                for i in range(4):
+                    t = (i - 1.5) * 0.36
+                    k0, k1 = c + (t * 0.09 * k, 0.09 * k, -0.135), c + (t * 0.23 * k, 0.21 * k, -0.105)
+                    k2 = c + (t * 0.30 * k, 0.33 * k, -0.200)
+                    d = union(d, union(capsule(p, k0, k1, 0.020, 0.017), capsule(p, k1, k2, 0.017, 0.010), 0.008), 0.014)
+                return d + noise(p, 26, seed + 2) * 0.003
+
+            sculpt('Paw' + upper + side, paw, c + (-0.22 * k, -0.10, -0.25), c + (0.22 * k, 0.38 * k, 0.05), 0.0072 * v, 1700, [pale], None, lower + side)
+            for i in range(4):
+                t = (i - 1.5) * 0.36
+                tip = c + (t * 0.30 * k, 0.33 * k, -0.198)
+                tooth(tip, tip + (t * 0.02, 0.075, -0.018), 0.012, [m['bone']], lower + side, 0.012)
+    bones = {'Root': ((0, -0.62, 0.78), (0, -0.40, 0.82), None), 'Spine': ((0, -0.36, 0.86), (0, 0.24, 1.0), 'Root'), 'Neck': ((0, 0.38, 1.02), (0, 0.80, 1.10), 'Spine'),
+             'Head': ((0, 0.84, 1.06), (0, 1.1, 1.06), 'Neck'), 'Jaw': (tuple(head.world((0, -0.04, -0.10))), tuple(head.world((0, 0.3, -0.25))), 'Head')}
+    for side, s in (('R', 1), ('L', -1)):
+        for upper, lower, pts, parent in (('Arm', 'Fore', F, 'Spine'), ('Leg', 'Shin', B, 'Root')):
+            a, b, c = [(s * q[0], q[1], q[2]) for q in pts]
+            bones[upper + side] = (a, b, parent)
+            bones[lower + side] = (b, c, upper + side)
+    return bones
+
+
+def warden():
+    """The Overseer's guard: a bear mascot bolted into riot armour, with a search lamp for an eye and a stun baton."""
+    m = common()
+    felt = skin('Felt', hexa('4B3A2C'), hexa('0E0906'), rough=0.95, grime=1.0, stains=0.7, stain=(0.09, 0.02, 0.015), weave=0.5, bump=0.55)
+    plate = skin('Armour', hexa('3E4650'), hexa('0D0E10'), rough=0.42, metal=0.8, grime=0.8, rust=0.7, bump=0.3)
+    stripe = skin('Stripe', hexa('B08A1E'), hexa('2A1C06'), rough=0.55, metal=0.4, grime=0.9, rust=0.6, bump=0.25)
+    cloth = skin('Cloth', hexa('1E2127'), hexa('070708'), rough=0.95, grime=1.0, weave=0.6, bump=0.5)
+    lamp = skin('SearchLamp', (1.0, 0.95, 0.8), rough=0.1, grime=0, glow=(1.0, 0.85, 0.55))
+    red = skin('IrisRed', (0.9, 0.08, 0.02), rough=0.2, grime=0, glow=(1.0, 0.07, 0.02))
+    arc = skin('Arc', (0.4, 0.7, 1.0), rough=0.2, grime=0, glow=(0.35, 0.65, 1.0))
+    v = 1.5 if DRAFT else 1
+
+    def body(p):
+        d = ellipsoid(p, (0, 0, 1.02), (0.36, 0.29, 0.30))
+        d = union(d, capsule(p, (0, 0, 1.05), (0, -0.03, 1.50), 0.31, 0.36), 0.14)
+        d = union(d, ellipsoid(p, (0, -0.12, 1.72), (0.42, 0.29, 0.26)), 0.14)
+        for s in (-1, 1):
+            d = union(d, ellipsoid(p, (s * 0.44, -0.02, 1.66), (0.17, 0.17, 0.16)), 0.10)
+        d = d + 0.010 * np.sin(p[..., 2] * 40 + noise(p, 4, 5) * 5) * smooth(p[..., 2], 1.15, 0.95)
+        return d + noise(p, 5, 301) * 0.018 + noise(p, 15, 302) * 0.005 + cracks(p, 3.2, 0.028, 303, 0.032, 0.5)
+
+    sculpt('Body', body, (-0.72, -0.52, 0.64), (0.72, 0.46, 2.04), 0.0125 * v, 8000, [felt], None, 'Spine')
+
+    def vest(p):
+        d = np.abs(body(p) - 0.035) - 0.016
+        d = np.maximum(d, 1.10 - p[..., 2] + 0.10 * np.abs(p[..., 0]))
+        d = np.maximum(d, p[..., 2] - 1.80 + 0.35 * np.maximum(0.26 - np.abs(p[..., 0]), 0))
+        d = np.maximum(d, np.abs(p[..., 0]) - 0.36)
+        for z in (1.28, 1.46, 1.63):  # overlapping plates
+            d = d + 0.012 * np.exp(-((p[..., 2] - z) / 0.010) ** 2)
+        gash = capsule(p, (-0.30, 0.42, 1.62), (0.06, 0.50, 1.24), 0.030) + noise(p, 16, 306) * 0.02
+        return cut(d, gash, 0.008) + noise(p, 12, 305) * 0.004
+
+    sculpt('Vest', vest, (-0.46, -0.56, 1.02), (0.46, 0.50, 1.88), 0.0115 * v, 6500, [plate, stripe], lambda c: np.where((np.abs(c[:, 2] - 1.37) < 0.035) & (c[:, 1] > 0), 1, 0), 'Spine')
+    for s in (-1, 1):
+        def pauldron(p, s=s):
+            q = turn(p, (s * 0.50, -0.02, 1.70), y=s * 24)
+            d = np.abs(ellipsoid(q, (0, 0, 0), (0.235, 0.235, 0.19))) - 0.016
+            d = np.maximum(d, -q[..., 2] - 0.03 + noise(p, 13, 307) * 0.03)
+            return d + 0.010 * np.exp(-((q[..., 2] - 0.07) / 0.008) ** 2)
+        sculpt('Pauldron', pauldron, (s * 0.50 - 0.32, -0.34, 1.52), (s * 0.50 + 0.32, 0.30, 1.98), 0.0105 * v, 2200, [plate, stripe], lambda c: np.where(c[:, 2] > 1.83, 1, 0), 'Arm' + ('R' if s > 0 else 'L'))
+        for i in range(5):
+            a = -1.0 + i * 0.5
+            ball('Bolt', (s * (0.50 + 0.21 * math.cos(a) * 0.9), -0.02 + 0.24 * math.sin(a), 1.70), 0.017, [m['metal']], 'Arm' + ('R' if s > 0 else 'L'), None, 10)
+    # Belt with pouches and a ring of keys
+    tube('Belt', [(0.375 * math.cos(a), 0.305 * math.sin(a), 1.06) for a in np.linspace(0, 2 * math.pi, 30)], 0.036, [m['dark']], 'Root', 8, False)
+    for a in (0.7, 1.1, 2.1, 2.6):
+        c0 = np.array([0.40 * math.cos(a), 0.33 * math.sin(a), 1.02])
+        sculpt('Pouch', lambda p, c0=c0: box(p, c0, (0.055, 0.045, 0.065), 0.02) + noise(p, 18, 308) * 0.005, c0 - 0.11, c0 + 0.11, 0.0095 * v, 300, [cloth], None, 'Root')
+    for i in range(6):
+        a = i / 6 * 6.28
+        tube('Key', [(-0.40, 0.10 + 0.03 * math.cos(a), 0.96), (-0.42, 0.10 + 0.05 * math.cos(a), 0.88 + 0.02 * math.sin(a)), (-0.42, 0.10 + 0.06 * math.cos(a), 0.80 + 0.02 * math.sin(a))], [0.006, 0.008, 0.013], [stripe], 'Root', 5)
+
+    head = Head((0, 0.10, 2.10), 0.98, [(-0.155, 0.075, 0.105), (0.160, 0.085, 0.135)], grin=0.55, mouth=-0.165, snout=0.07, brow=0.060, hole=(-0.28, 0.02, 0.30, 0.12), seed=320, open=27, cheeks=1.1, flay=((-0.22, 0.26, -0.10), (0.20, 0.26, 0.17)), bulge=(0.55, 0.74))
+    head.build(m, felt, teeth=11, fang=0.125, spread=62, iris=[red, lamp], tris=9000)
+    head.needles(m, 13, 0.075, 15)
+    head.strands(m, 9, 16)
+
+    def helmet(p):
+        q = head.local(p)
+        d = np.abs(head.shell(q) - 0.040) - 0.018
+        d = np.maximum(d, 0.215 - q[..., 2] - 0.42 * np.maximum(-q[..., 1], 0) + noise(p, 9, 309) * 0.02)
+        return cut(d, length(q - vec(-0.24, 0.10, 0.36)) - 0.11 - noise(p, 14, 310) * 0.03, 0.008) + 0.008 * np.exp(-(q[..., 0] / 0.012) ** 2)
+
+    sculpt('Helmet', helmet, (-0.52, -0.42, 2.04), (0.52, 0.62, 2.62), 0.0105 * v, 4200, [plate, stripe], lambda c: np.where(np.abs(c[:, 0]) < 0.045, 1, 0), 'Head')
+    for s in (-1, 1):  # round ears stick out through the steel
+        sculpt('Ear', lambda p, s=s: cut(ellipsoid(p, (s * 0.35, 0.02, 2.47), (0.125, 0.060, 0.135)), ellipsoid(p, (s * 0.36, 0.085, 2.46), (0.075, 0.045, 0.085)), 0.02) + noise(p, 14, 311) * 0.012, (s * 0.35 - 0.18, -0.10, 2.28), (s * 0.35 + 0.18, 0.18, 2.66), 0.0095 * v, 900, [felt], None, 'Head')
+    c1 = head.world((0.160, 0.34, 0.085))
+    lathe('LampRim', [(0.115, -0.05), (0.150, -0.04), (0.158, 0.05), (0.145, 0.065), (0.122, 0.05)], [m['metal']], 'Head', place(tuple(c1), x=-90), 28)
+
+    A = {'R': ((0.52, -0.02, 1.62), (0.68, -0.05, 1.18), (0.64, 0.12, 0.78)), 'L': ((0.52, -0.02, 1.62), (0.69, -0.08, 1.16), (0.66, 0.08, 0.76))}
+    L = {'R': ((0.20, 0, 0.94), (0.235, 0.04, 0.52), (0.225, 0, 0.16)), 'L': ((0.20, 0, 0.94), (0.235, 0.03, 0.52), (0.23, -0.02, 0.16))}
+    for side in 'LR':
+        arm(side, side, felt, felt, m['bone'], *A[side], r=(0.150, 0.110, 0.120), hand=1.45, fingers=4, seed=330 + ord(side), reach=0.20)
+        leg(side, side, cloth, m['dark'], plate, *L[side], r=(0.170, 0.125, 0.130), foot=1.30, seed=340 + ord(side))
+        s = 1 if side == 'R' else -1
+        for (a, b), r, bone, z0, z1 in (((A[side][1], A[side][2]), 0.150, 'Fore', 0.84, 1.12), ((L[side][1], L[side][2]), 0.165, 'Shin', 0.22, 0.50)):
+            a, b = np.array((s * a[0], a[1], a[2])), np.array((s * b[0], b[1], b[2]))
+            sculpt('Guard', lambda p, a=a, b=b, r=r, z0=z0, z1=z1: np.maximum(np.maximum(np.abs(capsule(p, a, b, r)) - 0.013, z0 - p[..., 2]), np.maximum(p[..., 2] - z1, -0.02 - (p[..., 1] - a[1]))) + noise(p, 15, 312) * 0.004,
+                   np.minimum(a, b) - 0.2, np.maximum(a, b) + 0.2, 0.0105 * v, 1300, [plate], None, bone + side)
+    # The baton in the right hand
+    hand = np.array(A['R'][2]) + (0.0, 0.05, -0.17)
+    tube('Baton', [hand + (0, -0.16, 0.05), hand + (0, 0.10, -0.02), hand + (0, 0.62, -0.16)], [0.028, 0.026, 0.030], [m['dark']], 'ForeR', 12)
+    for i in range(3):
+        c0 = hand + np.array([0, 0.40 + i * 0.085, -0.10 - i * 0.022])
+        tube('Coil', [c0 + (0.036 * math.cos(a), 0, 0.036 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 13)], 0.010, [arc], 'ForeR', 6, False)
+    return biped_bones(head, A, L, 0.92, 1.80)
+
+
+def prototype():
+    """The first mascot. Everything the park built later was grown from it: three metres of felt, steel and borrowed faces."""
+    m = common()
+    felt = skin('OldFelt', hexa('5C4A44'), hexa('0F0808'), rough=0.9, grime=1.0, stains=0.9, stain=(0.14, 0.02, 0.02), weave=0.4, bump=0.6)
+    patch = skin('Patch', hexa('A37A22'), hexa('1C1006'), rough=0.95, grime=1.0, stains=0.8, weave=0.6, bump=0.5)
+    blue = skin('Blue', hexa('3C5568'), hexa('0A0E12'), rough=0.95, grime=1.0, stains=0.6, weave=0.6, bump=0.5)
+    core_ = skin('Core', (1.0, 0.4, 0.15), rough=0.2, grime=0.1, glow=(1.0, 0.28, 0.06))
+    white = skin('IrisWhite', (1, 0.95, 0.85), rough=0.2, grime=0, glow=(1.0, 0.85, 0.6))
+    red = skin('IrisRed', (0.9, 0.08, 0.02), rough=0.2, grime=0, glow=(1.0, 0.07, 0.02))
+    v = 1.5 if DRAFT else 1
+
+    def chest(p):
+        return ellipsoid(p, (0.02, 0.34, 1.98), (0.17, 0.24, 0.26)) + noise(p, 11, 401) * 0.03
+
+    def body(p):
+        d = ellipsoid(p, (0, 0, 1.36), (0.30, 0.23, 0.24))
+        d = union(d, capsule(p, (0, 0, 1.36), (0, -0.05, 1.85), 0.17, 0.24), 0.14)
+        d = union(d, ellipsoid(p, (0, -0.02, 2.05), (0.44, 0.31, 0.38)), 0.14)
+        d = union(d, ellipsoid(p, (0.10, -0.26, 2.28), (0.32, 0.22, 0.22)), 0.14)
+        for s in (-1, 1):
+            d = union(d, ellipsoid(p, (s * 0.46, -0.02, 2.24), (0.16, 0.16, 0.15)), 0.10)
+        side = np.abs(p[..., 0])
+        d = d - 0.022 * smooth(p[..., 2], 1.70, 1.80) * smooth(p[..., 2], 2.36, 2.24) * smooth(side, 0.05, 0.12) * np.sin((p[..., 2] + side * 0.3) * 56)
+        d = d + noise(p, 4.5, 402) * 0.022 + noise(p, 13, 403) * 0.006 + cracks(p, 2.8, 0.034, 404, 0.034, 0.5)
+        return cut(d, chest(p), 0.015)
+
+    def zones(c):
+        n = noise(c.astype(np.float32), 2.1, 405)
+        return np.where(chest(c) < 0.012, 1, np.where(n > 0.42, 2, np.where(n < -0.42, 3, 0)))
+
+    sculpt('Body', body, (-0.74, -0.60, 1.02), (0.74, 0.46, 2.62), 0.0130 * v, 10000, [felt, m['flesh'], patch, blue], zones, 'Spine')
+    ball('Heart', (0.02, 0.20, 1.98), 0.115, [core_], 'Spine', None, 22)
+    for i in range(7):  # steel ribs around the heart
+        z = 1.78 + i * 0.065
+        tube('Rib', [(0.02 + math.sin(a) * 0.19, 0.14 + math.cos(a) * 0.20, z + 0.02 * math.sin(a * 2)) for a in np.linspace(-1.5, 1.5, 14) if abs(a) > 0.22 or i % 2], 0.014, [m['metal'] if i % 2 else m['bone']], 'Spine', 7)
+    rng = np.random.default_rng(406)
+    for i in range(12):
+        x, drop = rng.uniform(-0.14, 0.17), rng.uniform(0.25, 0.75)
+        tube('Cable', [(x + 0.05 * math.sin(k * 6 + i), 0.16 + 0.20 * min(k * 2.4, 1), 1.84 - drop * k * k + 0.03 * math.sin(k * 9 + i)) for k in np.linspace(0, 1, 14)], rng.uniform(0.010, 0.026) * (1 - 0.5 * np.linspace(0, 1, 14)), [m['flesh'] if i % 2 else m['dark']], 'Spine', 7)
+    # Pipes on the back
+    for i, x in enumerate((-0.24, -0.08, 0.10, 0.27)):
+        tube('Pipe', [(x, -0.34, 1.80), (x * 1.2, -0.52, 2.10), (x * 1.3, -0.56, 2.50 + 0.12 * (i % 2)), (x * 1.6, -0.62, 2.72 + 0.16 * (i % 2))], [0.045, 0.050, 0.050, 0.056], [m['metal']], 'Spine', 10)
+
+    sculpt('Neck', lambda p: capsule(p, (0, 0.02, 2.30), (0, 0.18, 2.70), 0.120, 0.095) + 0.012 * np.sin(p[..., 2] * 70) + noise(p, 13, 407) * 0.008, (-0.22, -0.16, 2.16), (0.22, 0.38, 2.86), 0.0100 * v, 1900, [m['flesh']], None, 'Neck')
+    head = Head((0, 0.24, 2.92), 1.02, [(-0.165, 0.10, 0.125), (0.170, 0.09, 0.100), (0.10, 0.245, 0.055), (-0.045, 0.255, 0.045)], grin=1.9, mouth=-0.14, brow=0.045, hole=(0.27, 0.06, 0.29, 0.15), seed=420, open=40, cheeks=0.95, flay=((-0.20, 0.24, -0.08), (0.24, 0.32, 0.27)), bulge=(0.62, 0.62, 0.6, 0.6))
+    head.build(m, felt, teeth=19, fang=0.175, spread=80, iris=[white, red, red, red], tris=11000)
+    head.needles(m, 27, 0.115, 21)
+    head.strands(m, 15, 22)
+    # Horns of bent steel: one whole, one broken
+    tube('Horn', [(-0.20, 0.16, 3.20), (-0.36, 0.08, 3.40), (-0.44, 0.06, 3.62), (-0.36, 0.12, 3.82)], [0.070, 0.055, 0.036, 0.006], [m['metal']], 'Head', 12)
+    tube('Horn', [(0.20, 0.16, 3.20), (0.34, 0.08, 3.36), (0.40, 0.05, 3.46)], [0.070, 0.056, 0.048], [m['metal']], 'Head', 12)
+    # Two borrowed faces grow out of the shoulders. They share the bone of the back.
+    for c0, size, eyes, coat, seed in (((-0.50, 0.17, 2.46), 0.52, [(-0.14, 0.09, 0.10), (0.15, 0.10, 0.11)], patch, 440), ((0.54, 0.12, 2.40), 0.46, [(-0.15, 0.09, 0.11), (0.14, 0.08, 0.09)], blue, 460)):
+        small = Head(c0, size, eyes, grin=1.2, mouth=-0.16, brow=0.04, seed=seed, open=30, bones=('Spine', 'Spine'), bulge=(0.6, 0.6))
+        small.build(m, coat, teeth=9, fang=0.12, spread=66, iris=[red, red], tris=3200, voxel=0.0095)
+
+    A = {'R': ((0.52, 0, 2.20), (0.80, -0.14, 1.62), (0.76, 0.12, 0.98)), 'L': ((0.52, 0, 2.20), (0.78, -0.10, 1.60), (0.80, 0.16, 0.94))}
+    L = {'R': ((0.17, 0, 1.30), (0.23, 0.10, 0.70), (0.21, -0.02, 0.15)), 'L': ((0.17, 0, 1.30), (0.24, 0.08, 0.70), (0.22, -0.04, 0.15))}
+    for side in 'LR':
+        arm(side, side, felt if side == 'R' else blue, m['flesh'] if side == 'R' else m['metal'], m['bone'], *A[side], r=(0.125, 0.082, 0.090), hand=1.85, fingers=5, seed=430 + ord(side), reach=0.27)
+        leg(side, side, felt if side == 'L' else patch, m['dark'], m['metal'], *L[side], r=(0.150, 0.100, 0.100), foot=1.35, seed=450 + ord(side), claws=m['bone'])
+    # Two thin extra arms of bare steel, folded at the ribs
+    for s in (-1, 1):
+        elbow = np.array([s * 0.62, 0.22, 1.62])
+        wrist = np.array([s * 0.34, 0.56, 1.74])
+        tube('Extra', [(s * 0.34, 0.10, 1.90), elbow, wrist], [0.040, 0.034, 0.026], [m['metal']], 'Extra' + ('R' if s > 0 else 'L'), 9)
+        ball('Joint', tuple(elbow), 0.052, [m['metal']], 'Extra' + ('R' if s > 0 else 'L'), None, 14)
+        for i in range(4):
+            t = (i - 1.5) * 0.05
+            tube('Claw', [wrist, wrist + (t, 0.09, 0.05 + abs(t)), wrist + (t * 1.7 - s * 0.03, 0.20, -0.02)], [0.016, 0.012, 0.003], [m['bone']], 'Extra' + ('R' if s > 0 else 'L'), 6)
+    bones = biped_bones(head, A, L, 1.28, 2.25)
+    face, chin = bones.pop('Head'), bones.pop('Jaw')  # a parent must come before its children
+    bones['Neck'] = ((0, 0.02, 2.30), (0, 0.18, 2.70), 'Spine')
+    bones['Head'], bones['Jaw'] = (face[0], face[1], 'Neck'), chin
+    for side, s in (('R', 1), ('L', -1)):
+        bones['Extra' + side] = ((s * 0.34, 0.10, 1.90), (s * 0.62, 0.22, 1.62), 'Spine')
+    return bones
+
+
+BUILD = {'Crawler': crawler, 'Warden': warden, 'Prototype': prototype, 'Mimic': mimic, 'Bubu': bubu, 'Kucing': kucing, 'Dino': dino, 'Raja': raja, 'Ulat': ulat, 'UlatSegment': ulat_segment}
 
 
 def main():
@@ -1027,19 +1286,21 @@ def main():
     top = max(v.co.z for v in body.data.vertices)
     if PREVIEW:
         os.makedirs(PREVIEW, exist_ok=True)
-        shots = {'full': ((0, 0, top * 0.5), top * 2.1, 18), 'face': ((0, 0.1, top * 0.835), top * 0.75, -14)}
+        shots = {'full': ((0, 0, top * 0.5), max(top, 2.2) * 2.1, 18), 'face': ((0, 0.9, 1.05), 1.9, -14) if NAME == 'Crawler' else ((0, 0.1, top * 0.835), top * 0.75, -14)}
         for label, (target, dist, yaw) in shots.items():
             preview(os.path.join(PREVIEW, NAME + '_' + label + '.png'), target, dist, yaw, 560 if DRAFT else 720)
         if NAME in animate.SETS:
             for label, seconds, pose in animate.SETS[NAME]:
-                animate.apply(arm_obj, pose(seconds * {'Idle_Twitch': 0.24, 'Jumpscare_Attack': 0.5, 'Transform_Reveal': 0.62, 'Mimic_Attack': 0.5}.get(label, 0.30)))
-                preview(os.path.join(PREVIEW, label + '.png'), (0, 0.3, 1.1), 4.6 if NAME == 'Bubu' else 5.6, 32, 480)
+                animate.apply(arm_obj, pose(seconds * {'Idle_Twitch': 0.24, 'Jumpscare_Attack': 0.5, 'Disguise_Reveal': 0.62}.get(label, 0.30)))
+                preview(os.path.join(PREVIEW, NAME + '_' + label + '.png'), (0, 0.3, top * 0.5), max(top, 1.9) * 2.6, 32, 360, samples=8)
             animate.rest(arm_obj)
     if DRAFT:
         return
     if NAME in animate.SETS:
         animate.add_actions(arm_obj, animate.SETS[NAME])
-    bake(body, skins, os.path.join(OUT, 'Textures'), FILES.get(NAME, 'Mascot' + NAME))
+    # The five story mascots fill the screen during an attack, so they get 4K textures.
+    size = int(args[args.index('--size') + 1]) if '--size' in args else 4096 if NAME in animate.SETS else 1024
+    bake(body, skins, os.path.join(OUT, 'Textures'), FILES.get(NAME, 'Mascot' + NAME), size)
     body.data.materials.clear()
     body.data.materials.append(bpy.data.materials.new('Mascot'))
     body.data.polygons.foreach_set('material_index', [0] * len(body.data.polygons))

@@ -1,4 +1,4 @@
-"""Keyframes the actions of Bubu (MascotEnemy) and of the Mimic, and puts them on NLA tracks for the FBX export.
+"""Keyframes the actions of the five story mascots, and puts them on NLA tracks for the FBX export.
 
 A pose is {bone: (nod, roll, yaw, (x, front, up))} in degrees and metres, in armature axes.
 Nod > 0 leans forward, bends a knee or opens the jaw. Nod < 0 raises an arm or bends an elbow.
@@ -94,8 +94,6 @@ def jumpscare_attack(t):
         'ArmL': (-11 - 90 * k + 4 * shake * s(t * 8 + 0.4), 7, -3 * k - 9 * crush), 'ForeL': (-30 + 2 * k - 18 * crush + 5 * shake * s(t * 12 + 0.3), 0, -9 * k - 10 * crush)})
     return pose
 
-
-ACTIONS = (('Idle_Twitch', 4.0, idle_twitch), ('Walk_Limp', 1.2, walk_limp), ('Run_Chase', 0.6, run_chase), ('Jumpscare_Attack', 1.2, jumpscare_attack))
 
 
 
@@ -195,8 +193,139 @@ def mimic_attack(t):
     return pose
 
 
-SETS = {'Bubu': ACTIONS,
-        'Mimic': (('Disguise_Idle', 4.0, disguise_idle), ('Disguise_Walk', 1.2, disguise_walk), ('Transform_Reveal', 2.4, transform_reveal), ('Terror_Chase', 0.64, terror_chase), ('Mimic_Attack', 1.2, mimic_attack))}
+def bubu_reveal(t):
+    """2 s. It stands like a statue, the neck snaps upright, then the horn and the jaw open towards the player."""
+    k, wide, lean = ease(t, 0.35, 0.60), ease(t, 0.80, 0.95), ease(t, 1.45, 2.0)
+    shiver = ease(t, 0.1, 0.4) * (1 - ease(t, 1.5, 1.9))
+    pose, sink = legs((-15 + 6 * k, 27 - 12 * k), (-9 + 3 * k, 19 - 8 * k))
+    pose.update({'Root': (0, 0, 0, (0, 0, sink)), 'Spine': (24 - 26 * k + 3 * shiver * s(t * 8), 5 - 5 * k, 5 * shiver * s(t * 5)),
+                 'Head': (-17 + 12 * k + 5 * shiver * s(t * 13), 40 * k * (1 - wide) - 24 * wide + 5 * shiver * s(t * 11), 7 * shiver * s(t * 15), (0, 0.05, 0.05 + 0.20 * k)),
+                 'Jaw': (-7 + 36 * wide + 5 * shiver * s(t * 14),), 'ArmR': (-14 - 20 * k, -5 - 40 * k, 0), 'ForeR': (-20 - 18 * k, 0, 0), 'ArmL': (-11 - 18 * k, 7 + 38 * k, 0), 'ForeL': (-30 - 10 * k, 0, 0)})
+    return blend(pose, run_chase(0.0), lean)
+
+
+class Heavy:
+    """The clips of a large mascot on two legs. thigh, shin: metres. bulk: 0 is nervous and thin, 1 is slow and heavy."""
+
+    def __init__(self, thigh, shin, bulk, neck=False, extra=False, weapon=False):
+        self.a, self.b, self.bulk, self.neck, self.extra, self.weapon = thigh, shin, bulk, neck, extra, weapon
+
+    def legs(self, right, left):
+        reach = lambda hip, knee: self.a * math.cos(math.radians(hip)) + self.b * math.cos(math.radians(hip + knee))
+        return {'LegR': (right[0],), 'ShinR': (right[1],), 'LegL': (left[0],), 'ShinL': (left[1],)}, max(reach(*right), reach(*left)) - self.a - self.b
+
+    def more(self, pose, t, power):
+        if self.neck:
+            pose['Neck'] = (8 + 5 * power * s(t * 1.5), 6 * power * s(t * 0.5 + 0.2), 0)
+        if self.extra:  # the thin arms never rest
+            pose['ExtraR'] = (-30 * power + 9 * s(t * 2), 8 * s(t * 3), 14 * power * s(t * 2.5))
+            pose['ExtraL'] = (-30 * power + 9 * s(t * 2 + 0.4), 8 * s(t * 3 + 0.3), -14 * power * s(t * 2.5 + 0.2))
+        return pose
+
+    def idle(self, t):
+        j = [snap(t, a, h) for a, h in ((0.6, 0.08), (0.8, 0.40), (1.9, 0.06), (2.05, 0.50), (3.1, 0.25))]
+        breath, k = s(t / 2), 1 - 0.55 * self.bulk
+        pose, sink = self.legs((-9, 17), (-4, 12))
+        pose.update({'Root': (0, 0, 0, (0.02 * s(t / 4), 0, sink)), 'Spine': (12 + 2.5 * breath, 2 * s(t / 4), 4 * j[1] - 5 * j[3]),
+                     'Head': (-8 - 2 * breath + 10 * k * j[2], k * (24 * j[0] - 30 * j[1] + 26 * j[3] - 18 * j[4]), 16 * j[1] - 20 * j[3]), 'Jaw': (-8 + 3 * s(t * 5) * k + 14 * j[3],),
+                     'ArmR': (-9 - 2 * breath - 6 * j[1], -4, 0), 'ForeR': (-16 - 14 * j[3], 0, 0), 'ArmL': (-7 - 2 * breath, 5, 0), 'ForeL': (-20 - 14 * j[0], 0, 0)})
+        return self.more(pose, t, 0.4)
+
+    def walk(self, t):
+        p, k = t / 1.2, 1 - 0.4 * self.bulk
+        c = math.cos(2 * math.pi * p)
+        pose, sink = self.legs((-6 - 24 * c, 10 + 36 * max(0, -s(p))), (4 + 17 * c, 8 + 14 * max(0, s(p))))
+        pose.update({'Root': (0, 3 * s(p), 6 * s(p + 0.1), (0.045 * s(p), 0, sink)), 'Spine': (15 + 4 * s(p + 0.15), 4 + 6 * s(p + 0.05), -7 * s(p)), 'Head': (-9 + 5 * s(p + 0.35), 9 * k * s(p + 0.3) + 6, 6 * s(p + 0.25)),
+                     'Jaw': (-4 + 6 * s(p + 0.45),), 'ArmR': (-10 + 19 * s(p + 0.3), -6, 0), 'ForeR': (-18 + 9 * s(p + 0.42), 0, 0), 'ArmL': (-10 - 17 * s(p + 0.3), 8, 0), 'ForeL': (-14 - 8 * s(p + 0.42), 0, 0)})
+        return self.more(pose, p, 0.6)
+
+    def chase(self, t):
+        p = t / 0.64
+        c = math.cos(2 * math.pi * p)
+        pose, sink = self.legs((-16 - 38 * c, 16 + 60 * max(0, -s(p + 0.04))), (-16 + 38 * c, 16 + 60 * max(0, s(p + 0.04))))
+        up = -138 if self.weapon else -98  # the baton is raised over the head
+        pose.update({'Root': (0, 4 * s(p), 8 * s(p + 0.1), (0.06 * s(p), 0, sink + 0.06 * abs(s(p + 0.12)))), 'Spine': (33 + 5 * s(2 * p), 7 * s(p + 0.08), -10 * s(p)),
+                     'Head': (-29 + 5 * s(2 * p + 0.3), 12 * s(p + 0.3), 8 * s(p + 0.2)), 'Jaw': (15 + 6 * s(p * 5),),
+                     'ArmR': (up + 18 * s(p), -9, -6), 'ForeR': (-32 + 14 * s(p + 0.2), 0, 0), 'ArmL': (-88 - 22 * s(p), 10, 8), 'ForeL': (-30 - 12 * s(p + 0.2), 0, 0)})
+        return self.more(pose, 2 * p, 1.0)
+
+    def reveal(self, t):
+        """2 s. Bent and still, then it rises to its full height, spreads the arms and screams."""
+        k, wide, lean = ease(t, 0.35, 0.95), ease(t, 0.85, 1.05), ease(t, 1.5, 2.0)
+        shake = wide * (1 - ease(t, 1.6, 1.95))
+        pose, sink = self.legs((-42 + 36 * k, 70 - 60 * k), (-36 + 34 * k, 62 - 54 * k))
+        pose.update({'Root': (0, 0, 0, (0, 0, sink)), 'Spine': (52 - 62 * k + 3 * shake * s(t * 9), 4 * shake * s(t * 7), 4 * shake * s(t * 5)), 'Head': (24 - 40 * k + 4 * shake * s(t * 13), 18 * (1 - k) + 6 * shake * s(t * 11), 6 * shake * s(t * 15)),
+                     'Jaw': (-10 + 30 * wide + 5 * shake * s(t * 14),), 'ArmR': (-30 - 10 * k, -4 - 50 * k, 0), 'ForeR': (-50 + 20 * k, 0, 0), 'ArmL': (-30 - 10 * k, 4 + 50 * k, 0), 'ForeL': (-50 + 20 * k, 0, 0)})
+        return blend(self.more(pose, t, k), self.chase(0.0), lean)
+
+    def attack(self, t):
+        k, crush = ease(t, 0.02, 0.18), ease(t, 0.45, 1.1)
+        shake = k * (1 - 0.35 * crush)
+        pose, sink = self.legs((-26 * k - 6, 42 * k + 10), (12 * k - 4, 20 * k + 8))
+        pose.update({'Root': (0, 0, 0, (0, 0.2 * k, sink)), 'Spine': (12 + 26 * k + 4 * shake * s(t * 9), 4 * shake * s(t * 7), 5 * shake * s(t * 6)), 'Head': (-8 - 22 * k + 5 * shake * s(t * 13), 22 * k + 9 * crush + 7 * shake * s(t * 11), 6 * shake * s(t * 15)),
+                     'Jaw': (-8 + 32 * k + 7 * shake * s(t * 14),), 'ArmR': (-9 - 92 * k + 4 * shake * s(t * 8), -8, 6 + 8 * crush), 'ForeR': (-16 - 18 * crush + 5 * shake * s(t * 12), 0, 8 * k + 10 * crush),
+                     'ArmL': (-7 - 90 * k + 4 * shake * s(t * 8 + 0.4), 8, -6 - 8 * crush), 'ForeL': (-20 - 16 * crush + 5 * shake * s(t * 12 + 0.3), 0, -8 * k - 10 * crush)})
+        return self.more(pose, t * 3, k)
+
+    def clips(self):
+        return (('Idle_Twitch', 4.0, self.idle), ('Walk_Limp', 1.2, self.walk), ('Disguise_Reveal', 2.0, self.reveal), ('Terror_Chase', 0.64, self.chase), ('Jumpscare_Attack', 1.2, self.attack))
+
+
+# -------------------------------------------------------------- the Crawler
+def crawl(p, reach, lift, sway):
+    """Diagonal pairs move together. The body swings like a lizard."""
+    a, b = math.cos(2 * math.pi * p), math.cos(2 * math.pi * p + math.pi)
+    up = lambda q: lift * max(0, -s(q))
+    return {'Root': (0, 3 * s(p), sway * s(p), (0.03 * s(p), 0, -0.04 + 0.03 * abs(s(p + 0.1)))), 'Spine': (3 * s(2 * p), -3 * s(p), -1.6 * sway * s(p + 0.08)),
+            'ArmR': (-reach * a, -up(p), 0), 'ForeR': (0.35 * reach * a - up(p), 0, 0), 'LegL': (-reach * 0.8 * a, up(p), 0), 'ShinL': (0.3 * reach * a, 0, 0),
+            'ArmL': (-reach * b, up(p + 0.5), 0), 'ForeL': (0.35 * reach * b - up(p + 0.5), 0, 0), 'LegR': (-reach * 0.8 * b, -up(p + 0.5), 0), 'ShinR': (0.3 * reach * b, 0, 0)}
+
+
+def crawler_idle(t):
+    j = [snap(t, a, h) for a, h in ((0.5, 0.06), (0.65, 0.5), (1.9, 0.08), (2.1, 0.06), (2.3, 0.6), (3.4, 0.12))]
+    breath = s(t / 2)
+    return {'Root': (0, 0, 0, (0, 0, -0.05 + 0.02 * breath)), 'Spine': (3 * breath, 2 * s(t / 4), 4 * j[1] - 4 * j[4]), 'Neck': (6 + 3 * breath - 14 * j[1], 0, 16 * j[1] - 20 * j[4]),
+            'Head': (4 + 10 * j[2] - 8 * j[4], 60 * j[1] - 85 * j[4] + 25 * j[0] - 30 * j[5], 10 * j[4]), 'Jaw': (-20 + 5 * s(t * 9) + 22 * j[4],),
+            'ArmR': (4 * j[1], -3 * breath, 0), 'ForeR': (-3 * breath, 0, 0), 'ArmL': (-5 * j[4], 3 * breath, 0), 'ForeL': (-3 * breath, 0, 0)}
+
+
+def crawler_walk(t):
+    p = t / 1.2
+    pose = crawl(p, 17, 16, 7)
+    pose.update({'Neck': (6 + 5 * s(p + 0.2), 0, 9 * s(p + 0.3)), 'Head': (3 * s(2 * p), 24 * s(p + 0.2), 6 * s(p)), 'Jaw': (-16 + 5 * s(p * 4),)})
+    return pose
+
+
+def crawler_chase(t):
+    p = t / 0.64
+    pose = crawl(p, 34, 30, 13)
+    pose.update({'Neck': (-12 + 8 * s(2 * p), 0, 8 * s(p + 0.3)), 'Head': (6 * s(2 * p + 0.3), 18 * s(p + 0.2), 8 * s(p)), 'Jaw': (6 + 7 * s(p * 4),)})
+    return pose
+
+
+def crawler_reveal(t):
+    """2 s. Flat on the floor, then it pushes itself up and the head turns all the way round."""
+    k, wide, lean = ease(t, 0.3, 0.9), ease(t, 0.9, 1.1), ease(t, 1.5, 2.0)
+    shake = wide * (1 - ease(t, 1.6, 1.95))
+    pose = {'Root': (-8 * k, 0, 0, (0, 0, -0.34 + 0.38 * k)), 'Spine': (-14 * k + 3 * shake * s(t * 9), 0, 4 * shake * s(t * 6)), 'Neck': (30 - 56 * k, 0, 5 * shake * s(t * 8)), 'Head': (10 - 8 * k + 5 * shake * s(t * 13), 180 * (1 - ease(t, 0.5, 1.3)), 5 * shake * s(t * 15)),
+            'Jaw': (-34 + 44 * wide + 5 * shake * s(t * 14),), 'ArmR': (0, -26 * (1 - k), 0), 'ArmL': (0, 26 * (1 - k), 0), 'LegR': (0, -24 * (1 - k), 0), 'LegL': (0, 24 * (1 - k), 0)}
+    return blend(pose, crawler_chase(0.0), lean)
+
+
+def crawler_attack(t):
+    k, crush = ease(t, 0.02, 0.18), ease(t, 0.45, 1.1)
+    shake = k * (1 - 0.35 * crush)
+    return {'Root': (-34 * k, 0, 0, (0, 0.15 * k, 0.12 * k)), 'Spine': (-18 * k + 4 * shake * s(t * 9), 4 * shake * s(t * 7), 5 * shake * s(t * 6)), 'Neck': (34 * k, 0, 5 * shake * s(t * 8)), 'Head': (16 * k + 5 * shake * s(t * 13), 34 * k + 12 * crush + 8 * shake * s(t * 11), 6 * shake * s(t * 15)),
+            'Jaw': (-20 + 34 * k + 8 * shake * s(t * 14),), 'ArmR': (-62 * k + 5 * shake * s(t * 8), 20 * k + 8 * crush, 0), 'ForeR': (-40 * k + 6 * shake * s(t * 12), 0, 0), 'ArmL': (-62 * k + 5 * shake * s(t * 8 + 0.4), -20 * k - 8 * crush, 0), 'ForeL': (-40 * k + 6 * shake * s(t * 12 + 0.3), 0, 0),
+            'LegR': (26 * k, 0, 0), 'LegL': (26 * k, 0, 0)}
+
+
+# Every mascot of the story has the same five clip names, so the game can drive all of them in one way.
+SETS = {'Bubu': (('Idle_Twitch', 4.0, idle_twitch), ('Walk_Limp', 1.2, walk_limp), ('Disguise_Reveal', 2.0, bubu_reveal), ('Terror_Chase', 0.6, run_chase), ('Jumpscare_Attack', 1.2, jumpscare_attack)),
+        'Mimic': (('Idle_Twitch', 4.0, disguise_idle), ('Walk_Limp', 1.2, disguise_walk), ('Disguise_Reveal', 2.4, transform_reveal), ('Terror_Chase', 0.64, terror_chase), ('Jumpscare_Attack', 1.2, mimic_attack)),
+        'Crawler': (('Idle_Twitch', 4.0, crawler_idle), ('Walk_Limp', 1.2, crawler_walk), ('Disguise_Reveal', 2.0, crawler_reveal), ('Terror_Chase', 0.64, crawler_chase), ('Jumpscare_Attack', 1.2, crawler_attack)),
+        'Warden': Heavy(0.42, 0.36, 1.0, weapon=True).clips(),
+        'Prototype': Heavy(0.61, 0.56, 0.2, neck=True, extra=True).clips()}
 
 
 def apply(arm, pose):
@@ -224,7 +353,7 @@ def rest(arm):
         bone.matrix_basis = Matrix()
 
 
-def add_actions(arm, actions=ACTIONS):
+def add_actions(arm, actions):
     scene = bpy.context.scene
     scene.render.fps = FPS
     data = arm.animation_data_create()
