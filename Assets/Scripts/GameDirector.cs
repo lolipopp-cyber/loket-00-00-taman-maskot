@@ -33,6 +33,7 @@ public class GameDirector : MonoBehaviour
     Vector3 idleOrigin;
     PuzzleTerminal checkpoint;
     Coroutine beeps;
+    MenuStage stage;
 
     public int Remaining => Mathf.Max(0, Layer.terminals - solved);
 
@@ -46,10 +47,11 @@ public class GameDirector : MonoBehaviour
         SetState(GameState.Menu);
     }
 
-    /// <summary>Touch controls and lighter rendering for phones.</summary>
+    void Start() => stage = MenuStage.Build(player);
+
+    /// <summary>Lighter rendering for phones.</summary>
     void SetupMobile()
     {
-        gameObject.AddComponent<TouchControls>().game = this;
         Application.targetFrameRate = 60;
         Screen.sleepTimeout = SleepTimeout.NeverSleep;
         player.flashlight.shadows = LightShadows.Hard;
@@ -64,9 +66,13 @@ public class GameDirector : MonoBehaviour
     void SetState(GameState state)
     {
         State = state;
-        bool locked = state == GameState.Playing || state == GameState.Caught;
-        Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
-        Cursor.visible = !locked;
+        // A locked cursor blocks every touch on Android (Unity bug UUM-90583).
+        if (!GameInput.Touch)
+        {
+            bool locked = state == GameState.Playing || state == GameState.Caught;
+            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !locked;
+        }
     }
 
     public void Message(string text, float seconds = 4f)
@@ -91,7 +97,8 @@ public class GameDirector : MonoBehaviour
 
     void LoadShift(int number)
     {
-        if (level != null) Destroy(level.gameObject);
+        if (stage != null) Shapes.Kill(stage.gameObject);
+        if (level != null) Shapes.Kill(level.gameObject);
         if (beeps != null) StopCoroutine(beeps);
         beeps = null;
         shift.currentShift = number;
@@ -99,6 +106,7 @@ public class GameDirector : MonoBehaviour
         shift.noiseLevel = 0f;
         shift.isBeingChased = false;
         save.shift = number;
+        player.flashlight.enabled = true;
         SaveShift.Write(save);
 
         solved = 0;
@@ -120,7 +128,8 @@ public class GameDirector : MonoBehaviour
     {
         if (Notice != "" && Time.time > noticeUntil) Notice = "";
         bool active = State == GameState.Playing || State == GameState.Puzzle;
-        sound.SetChase(active && shift.isBeingChased);
+        bool hunted = active && (shift.isBeingChased || Layer.monster == "Ulat");
+        sound.SetMusic(State == GameState.Caught ? "" : hunted ? "music_chase" : active || State == GameState.Paused || State == GameState.VoiceCode ? "music_game" : "music_menu");
 
         if (Input.GetKeyDown(KeyCode.Escape))
         {
@@ -152,6 +161,7 @@ public class GameDirector : MonoBehaviour
         Time.timeScale = 1f;
         if (level != null) Destroy(level.gameObject);
         StopAllCoroutines();
+        stage = MenuStage.Build(player);
         SetState(GameState.Menu);
     }
 

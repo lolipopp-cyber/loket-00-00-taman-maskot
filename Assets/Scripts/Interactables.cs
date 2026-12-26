@@ -4,6 +4,8 @@ public abstract class Interactable : MonoBehaviour
 {
     public Vector2Int cell;
     public abstract string Prompt { get; }
+    /// <summary>Short label for the touch button.</summary>
+    public abstract string Verb { get; }
     /// <summary>Seconds the player must hold E. Zero means one press.</summary>
     public virtual float HoldTime => 0f;
     public abstract void Interact(GameDirector game);
@@ -17,6 +19,8 @@ public class PuzzleTerminal : Interactable
     public Renderer screen;
 
     public override float HoldTime => puzzle.kind == "lever" ? 0.6f : 0f;
+
+    public override string Verb => solved || corrupt ? "" : puzzle.kind == "lever" ? "TAHAN" : "BUKA";
 
     public override string Prompt
     {
@@ -41,6 +45,7 @@ public class Pickup : Interactable
     public bool isTape;
     public int index;
 
+    public override string Verb => "AMBIL";
     public override string Prompt => "[E] Ambil " + Label;
     public string Label => (isTape ? "Pita Rusak " : "Cap Musim ") + (index + 1);
 
@@ -58,6 +63,7 @@ public class Pickup : Interactable
 
 public class HideLocker : Interactable
 {
+    public override string Verb => "SEMBUNYI";
     public override string Prompt => "[E] Sembunyi";
     public override void Interact(GameDirector game) => game.player.Hide(this);
 }
@@ -67,6 +73,7 @@ public class ExitDoor : Interactable
     public GameDirector director;
     public Renderer lamp;
 
+    public override string Verb => director.Remaining > 0 ? "" : "KELUAR";
     public override string Prompt => director.Remaining > 0 ? "Terkunci: " + director.Remaining + " terminal lagi" : "[E] Tutup shift";
     public override void Interact(GameDirector game) => game.UseExit();
     public void SetOpen() => lamp.sharedMaterial = Shapes.Mat(Color.green, 0.5f, 4f);

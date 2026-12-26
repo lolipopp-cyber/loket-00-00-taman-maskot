@@ -2,6 +2,8 @@
 
 Game horror first-person dengan teka-teki absurd, noise stealth, dan kejar-kejaran. Semua musuh adalah maskot. Desain lengkap ada di [story/LOKET_00_00_TAMAN_MASKOT_GDD.md](story/LOKET_00_00_TAMAN_MASKOT_GDD.md).
 
+![Menu utama](docs/menu.jpg)
+
 ## Kontrol
 
 | Tombol | Aksi |
@@ -52,4 +54,11 @@ Butuh modul Android Build Support, SDK/NDK, dan OpenJDK. Dari editor, pilih **Lo
 | `Assets/Scripts/SaveShift.cs` | Save file |
 | `Assets/Scripts/Maze.cs`, `Level.cs` | Denah prosedural dari seed |
 | `Assets/Data/layers.json` | Data tujuh lapisan dan teka-teki lore |
-| `Assets/Audio/SFX`, `Assets/Textures` | Suara (ffmpeg) dan tekstur (ImageMagick) buatan sendiri |
+| `Assets/Scripts/HudUI.cs`, `UiKit.cs`, `MenuStage.cs` | Semua layar dan panggung menu |
+| `Assets/Audio`, `Assets/Textures` | Musik (`tools/make_music.py`), suara (ffmpeg), dan tekstur (ImageMagick) buatan sendiri |
+| `Assets/Icon` | Ikon aplikasi, dirender lewat **Loket > Render Ikon** |
+
+## Lisensi aset pihak ketiga
+
+- Font Bebas Neue dan Special Elite: lisensi ada di `Assets/Resources/UI`.
+- Ikon tombol: Material Design Icons (Apache 2.0).

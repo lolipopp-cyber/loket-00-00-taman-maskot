@@ -6,17 +6,37 @@ using UnityEngine;
 /// <summary>Builds the APK. Batch mode: -buildTarget Android -executeMethod AndroidBuild.Run</summary>
 public static class AndroidBuild
 {
+    static void SetAdaptiveIcon()
+    {
+#if UNITY_ANDROID
+        var back = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Icon/background.png");
+        var front = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Icon/foreground_padded.png");
+        var kind = UnityEditor.Android.AndroidPlatformIconKind.Adaptive;
+        var icons = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, kind);
+        foreach (var icon in icons) icon.SetTextures(back, front);
+        PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, kind, icons);
+#endif
+    }
+
     [MenuItem("Loket/Build Android APK")]
     public static void Run()
     {
+        ProjectSetup.SetupPlayer();
         var android = NamedBuildTarget.Android;
         PlayerSettings.SetApplicationIdentifier(android, "com.tamanmaskot.loket0000");
         // 64-bit phones reject 32-bit apps, and ARM64 needs IL2CPP.
         PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-        PlayerSettings.Android.bundleVersionCode = 2;
+        PlayerSettings.Android.bundleVersionCode = 3;
         PlayerSettings.Android.renderOutsideSafeArea = false;
-        PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
+        // GameActivity loses touch input while the cursor is locked (Unity bug UUM-90583).
+        PlayerSettings.Android.applicationEntry = AndroidApplicationEntry.Activity;
+        PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+        PlayerSettings.allowedAutorotateToPortrait = false;
+        PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+        PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+        PlayerSettings.allowedAutorotateToLandscapeRight = true;
+        SetAdaptiveIcon();
         EditorUserBuildSettings.buildAppBundle = false;
         AssetDatabase.SaveAssets();
 

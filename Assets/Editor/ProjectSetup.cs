@@ -25,14 +25,16 @@ public static class ProjectSetup
         Debug.Log("ProjectSetup selesai");
     }
 
-    static void SetupPlayer()
+    public static void SetupPlayer()
     {
         PlayerSettings.companyName = "Taman Maskot";
         PlayerSettings.productName = "LOKET 00-00 Taman Maskot";
-        PlayerSettings.bundleVersion = "1.0.0";
+        PlayerSettings.bundleVersion = "1.1.0";
         PlayerSettings.colorSpace = ColorSpace.Linear;
         PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
         PlayerSettings.runInBackground = true;
+        var icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Icon/icon.png");
+        if (icon != null) PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
     }
 
     static T Replace<T>(T asset, string path) where T : Object
@@ -72,6 +74,7 @@ public static class ProjectSetup
     {
         SaveMaterial("Lit", null);
         SaveMaterial("Wall", "Assets/Textures/wall.png");
+        SaveMaterial("Rubber", "Assets/Textures/rubber.png");
         SaveMaterial("Floor", "Assets/Textures/floor.png");
         var glow = SaveMaterial("Emissive", null);
         glow.EnableKeyword("_EMISSION");
@@ -112,17 +115,17 @@ public static class ProjectSetup
     {
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         RenderSettings.ambientMode = AmbientMode.Flat;
-        RenderSettings.ambientLight = new Color(0.06f, 0.065f, 0.08f);
+        RenderSettings.ambientLight = new Color(0.11f, 0.115f, 0.135f);
         RenderSettings.skybox = null;
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.ExponentialSquared;
-        RenderSettings.fogDensity = 0.055f;
+        RenderSettings.fogDensity = 0.045f;
         RenderSettings.fogColor = new Color(0.015f, 0.018f, 0.022f);
 
         var root = new GameObject("Game");
         var bootstrap = root.AddComponent<SceneBootstrap>();
         var sound = root.AddComponent<AudioBank>();
-        sound.clips = AssetDatabase.FindAssets("t:AudioClip", new[] { "Assets/Audio/SFX" })
+        sound.clips = AssetDatabase.FindAssets("t:AudioClip", new[] { "Assets/Audio" })
             .Select(g => AssetDatabase.LoadAssetAtPath<AudioClip>(AssetDatabase.GUIDToAssetPath(g))).ToArray();
 
         var playerObject = new GameObject("Player");

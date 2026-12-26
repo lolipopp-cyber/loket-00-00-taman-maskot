@@ -132,6 +132,9 @@ public class PlayerController : MonoBehaviour
         Interactable found = null;
         if (Physics.Raycast(cam.transform.position, cam.transform.forward, out var hit, 2.6f))
             found = hit.collider.GetComponentInParent<Interactable>();
+        // A thick ray helps when the aim is slightly off, above all on touch screens.
+        if (found == null && Physics.SphereCast(cam.transform.position, 0.3f, cam.transform.forward, out hit, 2.4f))
+            found = hit.collider.GetComponentInParent<Interactable>();
         if (found != Target) HoldProgress = 0f;
         Target = found;
         if (Target == null) return;

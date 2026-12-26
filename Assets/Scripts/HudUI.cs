@@ -1,258 +1,429 @@
+using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
+using UnityEngine.UI;
 
-/// <summary>All 2D screens: menu, HUD, puzzle panels, credits and endings.</summary>
+/// <summary>All 2D screens: menu, HUD, puzzle machine, pause, credits and endings.</summary>
 public class HudUI : MonoBehaviour
 {
-    const float H = 720f;
+    static readonly Vector2 Center = Vector2.one / 2f, TopLeft = new Vector2(0f, 1f), TopRight = Vector2.one, Top = new Vector2(0.5f, 1f), Bottom = new Vector2(0.5f, 0f);
 
     public GameDirector game;
+    public Canvas Root { get; private set; }
 
-    float W;
+    readonly Dictionary<GameState, GameObject> screens = new Dictionary<GameState, GameObject>();
+    readonly List<Image> noiseTicks = new List<Image>();
+    GameObject hud, playOnly, settings, help, keypad, riddle, radioBox, replay, chaseText;
+    TouchControls touch;
+    Button resume;
+    Text night, layer, stats, notice, menuNotice, prompt, puzzleText, display, mirror, storyTitle, storyBody, storyButton, frequency;
+    Text[] options;
+    Image stamina, hold, danger, signal;
+    Slider radio, sensitivity, volume, music;
+    RectTransform crosshair, tickets;
+
     string input = "";
-    float radio = 98f, tapeStart;
+    float tapeStart;
     int tapeNote = -1;
     PuzzleTerminal shown;
-    GUIStyle title, body, small, button, digits;
+    GameState last = (GameState)(-1);
 
-    void Styles()
+    void Start() => Build();
+
+    void Update() => Refresh();
+
+    // ---------------------------------------------------------------- build
+
+    public void Build()
     {
-        if (title != null) return;
-        title = new GUIStyle(GUI.skin.label) { fontSize = 46, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-        body = new GUIStyle(GUI.skin.label) { fontSize = 21, alignment = TextAnchor.MiddleCenter, wordWrap = true };
-        small = new GUIStyle(GUI.skin.label) { fontSize = 16, wordWrap = true };
-        button = new GUIStyle(GUI.skin.button) { fontSize = 20, wordWrap = true };
-        digits = new GUIStyle(title) { fontSize = 64 };
+        Root = UiKit.Canvas("UI");
+        BuildHud();
+        BuildPuzzle();
+        BuildMenu();
+        BuildPause();
+        BuildCaught();
+        BuildStory();
+        BuildSettings();
+        BuildHelp();
     }
 
-    void Update()
+    RectTransform AddScreen(GameState state, float darkness)
     {
-        // A new terminal clears the typed text.
+        var rect = UiKit.Screen(state.ToString(), Root.transform);
+        UiKit.Image(rect, new Color(0.02f, 0.015f, 0.015f, darkness), null, darkness > 0f);
+        screens[state] = rect.gameObject;
+        return rect;
+    }
+
+    void BuildHud()
+    {
+        var root = UiKit.Screen("HUD", Root.transform);
+        hud = root.gameObject;
+        danger = UiKit.Image(UiKit.Screen("Danger", root), Color.clear, UiKit.Sprite("vignette"));
+
+        if (GameInput.Touch || forceTouch) touch = TouchControls.Create(game, root);
+
+        night = Label(root, TopLeft, new Vector2(28f, -18f), new Vector2(420f, 48f), 44, UiKit.Paper, true, TextAnchor.MiddleLeft);
+        layer = Label(root, TopLeft, new Vector2(29f, -64f), new Vector2(480f, 24f), 18, UiKit.Dim, false, TextAnchor.MiddleLeft);
+        Label(root, TopLeft, new Vector2(29f, -98f), new Vector2(60f, 20f), 18, UiKit.Dim, true, TextAnchor.MiddleLeft).text = "SUARA";
+        for (int i = 0; i < 20; i++)
+            noiseTicks.Add(UiKit.Image(UiKit.Rect("Tick", root, TopLeft, new Vector2(92f + i * 9f, -100f), new Vector2(6f, 16f)), Color.white));
+        Label(root, TopLeft, new Vector2(29f, -122f), new Vector2(60f, 20f), 18, UiKit.Dim, true, TextAnchor.MiddleLeft).text = "NAPAS";
+        var track = UiKit.Rect("Stamina", root, TopLeft, new Vector2(92f, -129f), new Vector2(177f, 6f));
+        UiKit.Image(track, new Color(0f, 0f, 0f, 0.7f));
+        stamina = UiKit.Image(UiKit.Fill("Value", track, Vector2.zero, Vector2.one), UiKit.Paper);
+
+        stats = Label(root, TopRight, new Vector2(GameInput.Touch || forceTouch ? -112f : -28f, -20f), new Vector2(300f, 90f), 22, UiKit.Paper, true, TextAnchor.UpperRight);
+        notice = Label(root, Top, new Vector2(0f, -150f), new Vector2(640f, 80f), 22, UiKit.Paper, false, TextAnchor.UpperCenter);
+        chaseText = Label(root, Top, new Vector2(0f, -30f), new Vector2(300f, 56f), 54, UiKit.Blood, true, TextAnchor.MiddleCenter).gameObject;
+        chaseText.GetComponent<Text>().text = "LARI!";
+
+        var play = UiKit.Screen("Play Only", root);
+        playOnly = play.gameObject;
+        crosshair = UiKit.Rect("Crosshair", play, Center, Vector2.zero, Vector2.one * 7f);
+        UiKit.Image(crosshair, new Color(1f, 1f, 1f, 0.7f), UiKit.Sprite("dot"));
+        prompt = Label(play, Center, new Vector2(0f, -58f), new Vector2(520f, 36f), 24, UiKit.Amber, false, TextAnchor.MiddleCenter);
+        var holdTrack = UiKit.Rect("Hold", play, Center, new Vector2(0f, -88f), new Vector2(180f, 8f));
+        hold = UiKit.Image(UiKit.Fill("Value", holdTrack, Vector2.zero, Vector2.one), UiKit.Amber);
+        if (GameInput.Touch || forceTouch)
+        {
+            var pause = UiKit.Rect("Pause", play, TopRight, new Vector2(-22f, -18f), Vector2.one * 76f);
+            var image = UiKit.Image(pause, Color.white, UiKit.Sprite("round"), true);
+            UiKit.Image(UiKit.Fill("Icon", pause, Vector2.one * 0.24f, Vector2.one * 0.76f), UiKit.Paper, UiKit.Sprite("icon_pause"));
+            var button = pause.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            button.onClick.AddListener(() => game.SetPaused(true));
+        }
+    }
+
+    static Text Label(Transform parent, Vector2 anchor, Vector2 position, Vector2 size, int fontSize, Color color, bool heading, TextAnchor align)
+    {
+        var text = UiKit.Text(UiKit.Rect("Text", parent, anchor, position, size), "", fontSize, color, heading, align);
+        UiKit.Shadow(text);
+        return text;
+    }
+
+    void BuildMenu()
+    {
+        var root = AddScreen(GameState.Menu, 0f);
+        // Dark on the left for the text, open on the right for the mascot.
+        for (int i = 0; i < 12; i++)
+            UiKit.Image(UiKit.Fill("Shade", root, new Vector2(i * 0.05f, 0f), new Vector2((i + 1) * 0.05f, 1f)), new Color(0.01f, 0.01f, 0.01f, 0.86f * (1f - i / 12f)));
+
+        Label(root, TopLeft, new Vector2(62f, -34f), new Vector2(620f, 130f), 128, UiKit.Paper, true, TextAnchor.MiddleLeft).text = "LOKET <color=#D12117>00:00</color>";
+        Label(root, TopLeft, new Vector2(66f, -160f), new Vector2(560f, 30f), 23, UiKit.Dim, false, TextAnchor.MiddleLeft).text = "Taman Maskot. Shift malammu dimulai.";
+
+        var size = new Vector2(390f, 66f);
+        tickets = UiKit.Screen("Tickets", root);
+        float y = -212f;
+        resume = UiKit.Ticket(tickets, TopLeft, new Vector2(62f, y), size, "LANJUTKAN SHIFT", () => game.Continue());
+        UiKit.Ticket(tickets, TopLeft, new Vector2(62f, y - 76f), size, "SHIFT BARU: 365 MALAM", () => game.NewGame(false, System.Environment.TickCount));
+        UiKit.Ticket(tickets, TopLeft, new Vector2(62f, y - 152f), size, "SPEEDRUN: 15 MALAM", () => game.NewGame(true, System.Environment.TickCount));
+        UiKit.Ticket(tickets, TopLeft, new Vector2(62f, y - 228f), size, "CARA BERMAIN", () => help.SetActive(true));
+        UiKit.Ticket(tickets, TopLeft, new Vector2(62f, y - 304f), size, "PENGATURAN", () => settings.SetActive(true));
+        if (!GameInput.Touch) UiKit.Ticket(tickets, TopLeft, new Vector2(62f, y - 380f), size, "PULANG", Application.Quit);
+        menuNotice = Label(root, new Vector2(1f, 0f), new Vector2(-30f, 20f), new Vector2(560f, 50f), 20, UiKit.Amber, false, TextAnchor.LowerRight);
+    }
+
+    void BuildPause()
+    {
+        var root = AddScreen(GameState.Paused, 0.82f);
+        Label(root, Center, new Vector2(0f, 190f), new Vector2(700f, 110f), 104, UiKit.Paper, true, TextAnchor.MiddleCenter).text = "ISTIRAHAT";
+        var size = new Vector2(390f, 66f);
+        UiKit.Ticket(root, Center, new Vector2(0f, 70f), size, "KEMBALI BEKERJA", () => game.SetPaused(false));
+        UiKit.Ticket(root, Center, new Vector2(0f, -10f), size, "PENGATURAN", () => settings.SetActive(true));
+        UiKit.Ticket(root, Center, new Vector2(0f, -90f), size, "MENU UTAMA", () => game.ToMenu());
+    }
+
+    void BuildCaught()
+    {
+        var root = AddScreen(GameState.Caught, 0f);
+        UiKit.Image(UiKit.Screen("Blood", root), new Color(0.6f, 0f, 0f, 0.95f), UiKit.Sprite("vignette"));
+        Label(root, Bottom, new Vector2(0f, 60f), new Vector2(800f, 110f), 104, UiKit.Blood, true, TextAnchor.MiddleCenter).text = "TERTANGKAP";
+    }
+
+    void BuildStory()
+    {
+        var root = AddScreen(GameState.Credits, 1f);
+        screens[GameState.Ending] = root.gameObject;
+        // A paper form, stamped in red.
+        var sheet = UiKit.Rect("Form", root, Center, new Vector2(0f, 46f), new Vector2(780f, 500f));
+        UiKit.Image(sheet, UiKit.Paper);
+        UiKit.Image(UiKit.Rect("Rule", sheet, Top, new Vector2(0f, -112f), new Vector2(700f, 3f)), UiKit.Ink);
+        storyTitle = UiKit.Text(UiKit.Rect("Title", sheet, Top, new Vector2(0f, -22f), new Vector2(720f, 90f)), "", 76, UiKit.Blood, true);
+        storyBody = UiKit.Text(UiKit.Rect("Body", sheet, Top, new Vector2(0f, -132f), new Vector2(690f, 350f)), "", 23, UiKit.Ink, false, TextAnchor.UpperLeft);
+        var button = UiKit.Ticket(root, Bottom, new Vector2(0f, 38f), new Vector2(520f, 72f), "", LeaveStory);
+        storyButton = button.GetComponentInChildren<Text>();
+    }
+
+    void LeaveStory()
+    {
+        if (game.State == GameState.Credits) game.AfterCredits();
+        else game.ToMenu();
+    }
+
+    RectTransform Popup(string heading, out GameObject screen)
+    {
+        var root = UiKit.Screen(heading, Root.transform);
+        UiKit.Image(root, new Color(0f, 0f, 0f, 0.8f), null, true);
+        screen = root.gameObject;
+        var panel = UiKit.Panel(root, new Vector2(800f, 520f));
+        UiKit.Text(UiKit.Rect("Title", panel, Top, new Vector2(0f, -26f), new Vector2(700f, 70f)), heading, 60, UiKit.Paper, true);
+        var target = screen;
+        UiKit.Ticket(panel, Bottom, new Vector2(0f, 30f), new Vector2(280f, 62f), "TUTUP", () => target.SetActive(false));
+        screen.SetActive(false);
+        return panel;
+    }
+
+    void BuildSettings()
+    {
+        var panel = Popup("PENGATURAN", out settings);
+        sensitivity = Row(panel, 0, "Sensitivitas", 0.3f, 6f, v => { game.Sensitivity = v; PlayerPrefs.SetFloat("sensitivity", v); });
+        volume = Row(panel, 1, "Volume", 0f, 1f, v => { AudioListener.volume = v; PlayerPrefs.SetFloat("volume", v); });
+        music = Row(panel, 2, "Musik", 0f, 1f, v => { game.sound.musicVolume = v; PlayerPrefs.SetFloat("music", v); });
+        sensitivity.SetValueWithoutNotify(game.Sensitivity);
+        volume.SetValueWithoutNotify(AudioListener.volume);
+        music.SetValueWithoutNotify(game.sound.musicVolume);
+    }
+
+    static Slider Row(Transform panel, int row, string label, float min, float max, System.Action<float> change)
+    {
+        float y = -135f - row * 82f;
+        UiKit.Text(UiKit.Rect("Label", panel, TopLeft, new Vector2(70f, y), new Vector2(230f, 48f)), label, 26, UiKit.Paper, false, TextAnchor.MiddleLeft);
+        return UiKit.Slider(panel, TopLeft, new Vector2(300f, y), 420f, min, max, change);
+    }
+
+    void BuildHelp()
+    {
+        var panel = Popup("CARA BERMAIN", out help);
+        string controls = GameInput.Touch
+            ? "Geser kiri layar: bergerak. Geser kanan: melihat.\nLARI cepat tapi berisik. JONGKOK pelan tapi senyap.\nTangan menyala saat ada yang bisa dipakai."
+            : "WASD bergerak, mouse melihat, E memakai benda.\nShift lari (berisik), Ctrl atau C jongkok (senyap).\nF senter, Esc istirahat.";
+        UiKit.Text(UiKit.Rect("Body", panel, Top, new Vector2(0f, -118f), new Vector2(680f, 300f)), controls +
+            "\n\nSelesaikan semua terminal, lalu cari pintu keluar.\nJika dikejar, putuskan pandangan dan masuk loker.\nDengarkan bip TOA di malam pertama. Catat angkanya.",
+            23, UiKit.Paper, false, TextAnchor.UpperLeft);
+    }
+
+    void BuildPuzzle()
+    {
+        var root = AddScreen(GameState.Puzzle, 0.55f);
+        screens[GameState.VoiceCode] = root.gameObject;
+        var panel = UiKit.Panel(root, new Vector2(1000f, 540f));
+        puzzleText = UiKit.Text(UiKit.Rect("Question", panel, TopLeft, new Vector2(52f, -46f), new Vector2(520f, 170f)), "", 24, UiKit.Paper, false, TextAnchor.UpperLeft);
+
+        display = UiKit.Text(UiKit.Rect("Display", panel, TopLeft, new Vector2(52f, -330f), new Vector2(520f, 90f)), "", 84, UiKit.Amber, true);
+        mirror = UiKit.Text(UiKit.Rect("Mirror", panel, TopLeft, new Vector2(52f, -215f), new Vector2(520f, 90f)), "", 78, new Color(0.55f, 0.75f, 0.95f, 0.8f), true);
+        mirror.rectTransform.pivot = Center;
+        mirror.rectTransform.anchoredPosition = new Vector2(312f, -262f);
+        mirror.rectTransform.localScale = new Vector3(1f, -1f, 1f);
+        replay = UiKit.Ticket(panel, TopLeft, new Vector2(192f, -225f), new Vector2(240f, 60f), "PUTAR ULANG", PlayTape, 26).gameObject;
+        UiKit.Ticket(panel, Vector2.zero, new Vector2(52f, 40f), new Vector2(200f, 60f), "TUTUP", Close, 26);
+
+        // Number pad
+        var pad = UiKit.Rect("Keypad", panel, TopRight, new Vector2(-48f, -46f), new Vector2(330f, 448f));
+        keypad = pad.gameObject;
+        for (int i = 0; i < 12; i++)
+        {
+            string label = i < 9 ? (i + 1).ToString() : i == 9 ? "HAPUS" : i == 10 ? "0" : "KIRIM";
+            var color = i == 9 ? UiKit.Dim : i == 11 ? UiKit.Amber : UiKit.Paper;
+            UiKit.Key(pad, new Vector2(i % 3 * 112f, -(i / 3) * 113f), new Vector2(104f, 105f), label, color, () => Press(label));
+        }
+
+        // Three answers
+        var answers = UiKit.Rect("Riddle", panel, Center, new Vector2(0f, -30f), new Vector2(720f, 260f));
+        riddle = answers.gameObject;
+        options = new Text[3];
+        for (int i = 0; i < 3; i++)
+        {
+            int index = i;
+            options[i] = UiKit.Ticket(answers, Top, new Vector2(0f, -i * 86f), new Vector2(620f, 74f), "", () => game.Submit(index.ToString())).GetComponentInChildren<Text>();
+        }
+
+        // Radio
+        var tuner = UiKit.Rect("Radio", panel, Center, new Vector2(0f, -30f), new Vector2(760f, 300f));
+        radioBox = tuner.gameObject;
+        frequency = UiKit.Text(UiKit.Rect("Frequency", tuner, Top, Vector2.zero, new Vector2(700f, 110f)), "", 104, UiKit.Amber, true);
+        radio = UiKit.Slider(tuner, Top, new Vector2(0f, -120f), 660f, 88f, 108f, _ => { });
+        var bar = UiKit.Rect("Signal", tuner, Top, new Vector2(0f, -182f), new Vector2(660f, 14f));
+        UiKit.Image(bar, Color.black);
+        signal = UiKit.Image(UiKit.Fill("Value", bar, Vector2.zero, Vector2.one), Color.green);
+        UiKit.Ticket(tuner, Top, new Vector2(0f, -222f), new Vector2(340f, 66f), "KUNCI SINYAL", () => game.Submit(Radio()));
+    }
+
+    // -------------------------------------------------------------- refresh
+
+    public bool forceTouch; // the editor preview shows phone controls on a PC
+
+    public void Refresh()
+    {
+        var state = game.State;
+        if (state != last)
+        {
+            last = state;
+            foreach (var pair in screens) pair.Value.SetActive(false);
+            if (screens.TryGetValue(state, out var screen)) screen.SetActive(true);
+            settings.SetActive(false);
+            help.SetActive(false);
+            hud.SetActive(state == GameState.Playing || state == GameState.Puzzle);
+            playOnly.SetActive(state == GameState.Playing);
+            if (touch != null) touch.gameObject.SetActive(state == GameState.Playing);
+            resume.gameObject.SetActive(SaveShift.Exists);
+            // Without a save the first ticket is hidden, so the list moves up.
+            tickets.anchoredPosition = new Vector2(0f, SaveShift.Exists ? 0f : 76f);
+            if (state == GameState.VoiceCode) OpenVoiceCode();
+            if (state == GameState.Credits || state == GameState.Ending) WriteStory();
+        }
         if (game.Active != shown)
         {
             shown = game.Active;
-            input = "";
-            radio = 98f;
-            tapeStart = Time.time + 0.8f;
-            tapeNote = -1;
+            if (shown != null) OpenPuzzle(shown.puzzle);
         }
-        if (game.State != GameState.Puzzle || shown == null) return;
-        if (shown.puzzle.kind == "radio")
-        {
-            radio = Mathf.Clamp(radio + Input.GetAxisRaw("Horizontal") * 3f * Time.deltaTime, 88f, 108f);
-            game.sound.SetRadio(Mathf.Clamp01(shown.puzzle.RadioError(radio) / 3f) * 0.6f);
-        }
-        if (shown.puzzle.kind == "tape")
-        {
-            int note = Mathf.FloorToInt((Time.time - tapeStart) / 0.7f);
-            if (note != tapeNote && note >= 0 && note < shown.puzzle.answer.Length)
-                game.sound.Play("bip", 0.6f, 0.6f + (shown.puzzle.answer[note] - '0') * 0.25f);
-            tapeNote = note;
-        }
+        menuNotice.text = game.Notice;
+        if (hud.activeSelf) RefreshHud();
+        if (state == GameState.Puzzle || state == GameState.VoiceCode) RefreshPuzzle();
     }
 
-    void OnGUI()
-    {
-        Styles();
-        float scale = Screen.height / H;
-        GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
-        W = Screen.width / scale;
-        switch (game.State)
-        {
-            case GameState.Menu: Menu(); break;
-            case GameState.Playing: Hud(); break;
-            case GameState.Puzzle: Hud(); PuzzlePanel(); break;
-            case GameState.VoiceCode: VoicePanel(); break;
-            case GameState.Paused: Pause(); break;
-            case GameState.Caught: Fill(new Color(0.5f, 0f, 0f, 0.25f)); break;
-            case GameState.Credits: Credits(); break;
-            case GameState.Ending: Ending(); break;
-        }
-    }
-
-    void Fill(Color color) => Box(new Rect(0f, 0f, W, H), color);
-
-    static void Box(Rect r, Color color)
-    {
-        var old = GUI.color;
-        GUI.color = color;
-        GUI.DrawTexture(r, Texture2D.whiteTexture);
-        GUI.color = old;
-    }
-
-    bool Button(float y, string text, float width = 380f) => GUI.Button(new Rect(W / 2f - width / 2f, y, width, 46f), text, button);
-    void Text(float y, float height, string text, GUIStyle style) => GUI.Label(new Rect(W / 2f - 440f, y, 880f, height), text, style);
-
-    void Menu()
-    {
-        Fill(new Color(0.02f, 0.02f, 0.025f, 1f));
-        Text(70f, 60f, "LOKET 00:00", title);
-        Text(130f, 40f, "Taman Maskot: Edisi 365 Malam", body);
-        float y = 205f;
-        if (SaveShift.Exists)
-        {
-            if (Button(y, "Lanjutkan")) game.Continue();
-            y += 56f;
-        }
-        if (Button(y, "Mode Normal (365 malam)")) game.NewGame(false, System.Environment.TickCount);
-        if (Button(y + 56f, "Tester Speedrun (15 malam)")) game.NewGame(true, System.Environment.TickCount);
-        if (Button(y + 112f, "Keluar")) Application.Quit();
-        Settings(y + 178f);
-        Text(540f, 140f, (GameInput.Touch ? "Kiri layar: gerak   |   Kanan layar: lihat\nE: interaksi / sembunyi, tahan untuk tuas   |   LARI: berisik   |   JONGKOK: senyap\n\n" : "WASD gerak   |   Shift lari (berisik)   |   Ctrl/C jongkok (senyap)\nE interaksi / sembunyi   |   F senter   |   Esc jeda\n\n") +
-                         "Selesaikan semua terminal, lalu capai pintu keluar. Permainan baru menimpa save lama.", body);
-        if (game.Notice != "") Text(500f, 30f, game.Notice, body);
-    }
-
-    void Settings(float y)
-    {
-        GUI.Label(new Rect(W / 2f - 190f, y, 170f, 26f), GameInput.Touch ? "Sensitivitas layar" : "Sensitivitas mouse", small);
-        float s = GUI.HorizontalSlider(new Rect(W / 2f, y + 6f, 190f, 20f), game.Sensitivity, 0.3f, 6f);
-        GUI.Label(new Rect(W / 2f - 190f, y + 30f, 170f, 26f), "Volume", small);
-        float v = GUI.HorizontalSlider(new Rect(W / 2f, y + 36f, 190f, 20f), AudioListener.volume, 0f, 1f);
-        if (Mathf.Approximately(s, game.Sensitivity) && Mathf.Approximately(v, AudioListener.volume)) return;
-        game.Sensitivity = s;
-        AudioListener.volume = v;
-        PlayerPrefs.SetFloat("sensitivity", s);
-        PlayerPrefs.SetFloat("volume", v);
-    }
-
-    void Pause()
-    {
-        Fill(new Color(0f, 0f, 0f, 0.75f));
-        Text(150f, 60f, "JEDA", title);
-        if (Button(250f, "Lanjutkan")) game.SetPaused(false);
-        if (Button(306f, "Menu utama")) game.ToMenu();
-        Settings(380f);
-    }
-
-    void Bar(float x, float y, string label, float value, Color color)
-    {
-        GUI.Label(new Rect(x, y - 24f, 220f, 24f), label, small);
-        Box(new Rect(x, y, 220f, 12f), new Color(0f, 0f, 0f, 0.6f));
-        Box(new Rect(x, y, 220f * Mathf.Clamp01(value), 12f), color);
-    }
-
-    void Hud()
+    void RefreshHud()
     {
         var p = game.player;
         float noise = game.shift.noiseLevel;
-        GUI.Label(new Rect(20f, 14f, 600f, 60f), "Malam " + game.shift.currentShift + " / 365\n" + game.Layer.name, small);
-        GUI.Label(new Rect(W - 300f, 14f, 280f, 80f), "Terminal tersisa: " + game.Remaining + "\nCap Musim: " + game.save.CapCount + "/12\nPita Rusak: " + game.save.TapeCount + "/7", small);
-        // On touch screens the stick covers the lower left corner.
-        Bar(20f, GameInput.Touch ? 124f : H - 76f, "Kebisingan", noise / 100f, noise >= game.shift.bubuToaTriggerThreshold ? Color.red : new Color(1f, 0.75f, 0.2f));
-        Bar(20f, GameInput.Touch ? 170f : H - 30f, "Stamina", p.Stamina, new Color(0.4f, 0.8f, 1f));
-        if (game.shift.isBeingChased) GUI.Label(new Rect(20f, 60f, 300f, 30f), "<color=red><b>DIKEJAR!</b></color>", small);
-        if (game.Notice != "") Text(110f, 70f, game.Notice, body);
-        if (game.State != GameState.Playing) return;
-
-        Box(new Rect(W / 2f - 2f, H / 2f - 2f, 4f, 4f), new Color(1f, 1f, 1f, 0.6f));
-        if (p.Hidden != null) Text(H - 130f, 40f, "Bersembunyi. [E] Keluar", body);
-        else if (p.Target != null) Text(H / 2f + 40f, 40f, p.Target.Prompt, body);
-        if (p.HoldProgress > 0f) Box(new Rect(W / 2f - 80f, H / 2f + 84f, 160f * p.HoldProgress, 8f), Color.white);
-    }
-
-    void PuzzlePanel()
-    {
-        var puzzle = game.Active.puzzle;
-        Box(new Rect(W / 2f - 460f, 130f, 920f, 470f), new Color(0.03f, 0.05f, 0.04f, 0.95f));
-        Text(150f, 90f, puzzle.text, body);
-        switch (puzzle.kind)
+        bool chased = game.shift.isBeingChased;
+        night.text = "MALAM " + game.shift.currentShift + " <size=26>/ 365</size>";
+        layer.text = game.Layer.name;
+        stats.text = "TERMINAL  <color=#FFB033>" + game.Remaining + "</color>\nCAP  " + game.save.CapCount + "/12\nPITA  " + game.save.TapeCount + "/7";
+        notice.text = game.Notice;
+        for (int i = 0; i < noiseTicks.Count; i++)
         {
-            case "riddle":
-                for (int i = 0; i < puzzle.options.Length; i++)
-                    if (Button(270f + i * 62f, puzzle.options[i], 520f)) { game.Submit(i.ToString()); return; }
-                break;
-            case "radio":
-                Text(260f, 80f, radio.ToString("0.0", CultureInfo.InvariantCulture) + " MHz", digits);
-                radio = GUI.HorizontalSlider(new Rect(W / 2f - 300f, 370f, 600f, 24f), radio, 88f, 108f);
-                float signal = 1f - Mathf.Clamp01(puzzle.RadioError(radio) / 3f);
-                Box(new Rect(W / 2f - 300f, 405f, 600f, 14f), Color.black);
-                Box(new Rect(W / 2f - 300f, 405f, 600f * signal, 14f), Color.Lerp(Color.red, Color.green, signal));
-                if (Button(450f, "Kunci frekuensi")) { game.Submit(radio.ToString("0.0", CultureInfo.InvariantCulture)); return; }
-                Text(505f, 30f, "A / D atau geser untuk memutar", body);
-                break;
-            case "tape":
-                bool playing = tapeNote < puzzle.answer.Length;
-                bool gap = (Time.time - tapeStart) % 0.7f > 0.5f;
-                Text(240f, 80f, playing ? (tapeNote < 0 || gap ? " " : puzzle.answer[tapeNote].ToString()) : Typed(puzzle.answer.Length), digits);
-                if (playing) break;
-                if (Button(330f, "Putar ulang", 200f)) { tapeStart = Time.time + 0.5f; tapeNote = -1; input = ""; break; }
-                if (Keypad(390f, puzzle.answer.Length)) { game.Submit(input); return; }
-                break;
-            case "mirror":
-                var matrix = GUI.matrix;
-                GUI.matrix = matrix * Matrix4x4.TRS(new Vector3(0f, 2f * 270f, 0f), Quaternion.identity, new Vector3(1f, -1f, 1f));
-                GUI.color = new Color(0.6f, 0.8f, 1f, 0.75f);
-                Text(230f, 80f, puzzle.answer, digits);
-                GUI.color = Color.white;
-                GUI.matrix = matrix;
-                Text(315f, 70f, Typed(puzzle.answer.Length), title);
-                if (Keypad(390f, puzzle.answer.Length)) { game.Submit(input); return; }
-                break;
-            default:
-                Text(260f, 90f, Typed(puzzle.answer.Length), digits);
-                if (Keypad(390f, puzzle.answer.Length)) { game.Submit(input); return; }
-                break;
+            float level = (i + 1) * 5f;
+            Color on = level > game.shift.bubuToaTriggerThreshold ? UiKit.Blood : level > 45f ? UiKit.Amber : UiKit.Paper;
+            noiseTicks[i].color = noise >= level - 2.5f ? on : new Color(0f, 0f, 0f, 0.55f);
         }
-        Text(560f, 30f, "Monster tetap bergerak!", small);
-        if (GUI.Button(new Rect(W / 2f + 300f, 540f, 140f, 46f), "Tutup", button)) game.ClosePuzzle();
+        stamina.rectTransform.anchorMax = new Vector2(p.Stamina, 1f);
+        stamina.color = p.Stamina < 0.3f ? UiKit.Blood : UiKit.Paper;
+        float pulse = 0.55f + 0.35f * Mathf.Sin(Time.time * 7f);
+        danger.color = chased ? new Color(0.6f, 0f, 0f, pulse) : new Color(0f, 0f, 0f, 0.3f);
+        chaseText.SetActive(chased);
+
+        string text = p.Hidden != null ? "Bersembunyi. [E] Keluar" : p.Target != null ? p.Target.Prompt : "";
+        if (GameInput.Touch) text = text.Replace("[Tahan E]", "Tahan:").Replace("[E] ", "");
+        prompt.text = text;
+        crosshair.localScale = Vector3.one * (p.Target != null ? 1.8f : 1f);
+        hold.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(p.HoldProgress), 1f);
+        if (touch != null) touch.Refresh();
     }
 
-    string Typed(int length) => input.PadRight(length, '_');
-
-    /// <summary>Number keys and on-screen keys. Returns true when the answer is confirmed.</summary>
-    bool Keypad(float y, int length)
+    void WriteStory()
     {
-        var e = Event.current;
-        if (e.type == EventType.KeyDown)
+        var save = game.save;
+        if (game.State == GameState.Credits)
         {
-            if (char.IsDigit(e.character) && input.Length < length) input += e.character;
-            else if (e.keyCode == KeyCode.Backspace && input.Length > 0) input = input.Substring(0, input.Length - 1);
-            else if ((e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) && input.Length == length) return true;
+            storyTitle.text = "TAMAT?";
+            storyBody.text = "FORMULIR KEBERATAN No. " + game.shift.currentShift + "/365\n\nPemohon   : Penjaga Loket\nPerihal   : Permintaan pulang\nStatus    : DITOLAK\n\n" +
+                             "Alasan: berkas shift belum lengkap.\nSilakan kembali ke antrean.";
+            storyButton.text = "TANDA TANGAN, KEMBALI BEKERJA";
+            return;
         }
-        for (int i = 0; i < 10; i++)
-            if (GUI.Button(new Rect(W / 2f - 290f + i * 58f, y, 52f, 52f), i.ToString(), button) && input.Length < length) input += i;
-        if (GUI.Button(new Rect(W / 2f - 210f, y + 66f, 200f, 46f), "Hapus", button)) input = "";
-        return GUI.Button(new Rect(W / 2f + 10f, y + 66f, 200f, 46f), "Kirim", button) && input.Length == length;
+        storyButton.text = "MENU UTAMA";
+        storyTitle.text = game.TrueEnding ? "JAM BERHENTI" : "KEBERATAN DITOLAK";
+        storyBody.text = game.TrueEnding
+            ? "Dua belas cap, tujuh pita, satu suara.\nJam berhenti di -00:00.\n\nPara maskot tidak pernah mengejarmu untuk memangsa. Mereka penjaga. Mereka menahan sesuatu yang jauh lebih besar di dasar loket.\n\nSekarang kamu yang memegang kuncinya."
+            : "Cap Musim    : " + save.CapCount + "/12\nPita Rusak   : " + save.TapeCount + "/7\nKode Suara   : harus cocok dengan malam pertama\n\nBerkas belum lengkap. Jam mundur lagi ke 00:00.\n\nItem yang kamu miliki tetap tersimpan. Pilih Lanjutkan Shift untuk mencari sisanya.";
     }
 
-    void VoicePanel()
+    // --------------------------------------------------------------- puzzle
+
+    string Kind => game.State == GameState.VoiceCode ? "voice" : shown != null ? shown.puzzle.kind : "";
+    int Length => Kind == "voice" ? 4 : shown.puzzle.answer.Length;
+    bool TapePlaying => Kind == "tape" && tapeNote < Length;
+    string Radio() => radio.value.ToString("0.0", CultureInfo.InvariantCulture);
+
+    void OpenPuzzle(Puzzle puzzle)
     {
-        Fill(new Color(0f, 0f, 0f, 0.92f));
-        Text(130f, 60f, "SIDANG LOKET -00:00", title);
-        Text(200f, 80f, "Sebutkan Kode Suara dari malam pertama (4 angka).", body);
-        Text(280f, 90f, Typed(4), digits);
-        if (Button(560f, "Kembali", 200f)) { game.CloseVoiceCode(); return; }
-        if (!Keypad(400f, 4)) return;
-        string code = input;
         input = "";
-        game.SubmitVoiceCode(code);
+        bool typed = puzzle.kind != "riddle" && puzzle.kind != "radio";
+        puzzleText.text = puzzle.text;
+        puzzleText.rectTransform.sizeDelta = new Vector2(typed ? 520f : 896f, 170f);
+        keypad.SetActive(typed);
+        display.gameObject.SetActive(typed);
+        riddle.SetActive(puzzle.kind == "riddle");
+        radioBox.SetActive(puzzle.kind == "radio");
+        mirror.gameObject.SetActive(puzzle.kind == "mirror");
+        mirror.text = puzzle.answer;
+        for (int i = 0; puzzle.options != null && i < options.Length; i++) options[i].text = puzzle.options[i].ToUpperInvariant();
+        radio.SetValueWithoutNotify(98f);
+        PlayTape();
     }
 
-    void Credits()
+    void OpenVoiceCode()
     {
-        Fill(Color.black);
-        Text(90f, 60f, "TAMAT?", title);
-        Text(170f, 260f, "FORMULIR KEBERATAN No. " + game.shift.currentShift + "/365\n\nPemohon: Penjaga Loket\nPerihal: Permintaan pulang\nStatus: DITOLAK\n\n" +
-                         "Alasan: berkas shift belum lengkap. Silakan kembali ke antrean.", body);
-        if (Button(480f, "Tanda tangan dan kembali bekerja", 460f)) game.AfterCredits();
+        input = "";
+        puzzleText.text = "SIDANG LOKET -00:00\n\nSebutkan Kode Suara dari malam pertama. Empat angka.";
+        puzzleText.rectTransform.sizeDelta = new Vector2(520f, 170f);
+        keypad.SetActive(true);
+        display.gameObject.SetActive(true);
+        riddle.SetActive(false);
+        radioBox.SetActive(false);
+        mirror.gameObject.SetActive(false);
     }
 
-    void Ending()
+    void PlayTape()
     {
-        Fill(Color.black);
-        if (game.TrueEnding)
+        tapeStart = Time.time + 0.7f;
+        tapeNote = -1;
+        input = "";
+    }
+
+    void Close()
+    {
+        if (game.State == GameState.VoiceCode) game.CloseVoiceCode();
+        else game.ClosePuzzle();
+    }
+
+    void Press(string key)
+    {
+        if (TapePlaying) return;
+        if (key == "HAPUS") input = input.Length > 0 ? input.Substring(0, input.Length - 1) : "";
+        else if (key != "KIRIM") { if (input.Length < Length) input += key; }
+        else if (input.Length == Length)
         {
-            Text(80f, 60f, "TRUE ENDING", title);
-            Text(170f, 280f, "Dua belas cap, tujuh pita, satu suara. Jam berhenti di -00:00.\n\nPara maskot tidak pernah mengejarmu untuk memangsa. Mereka penjaga. " +
-                             "Mereka menahan sesuatu yang jauh lebih besar di dasar loket.\n\nSekarang kamu yang memegang kuncinya.", body);
+            string answer = input;
+            input = "";
+            if (game.State == GameState.VoiceCode) game.SubmitVoiceCode(answer);
+            else game.Submit(answer);
         }
-        else
+    }
+
+    void RefreshPuzzle()
+    {
+        if (Kind == "radio")
         {
-            Text(80f, 60f, "KEBERATAN DITOLAK", title);
-            Text(170f, 280f, "Berkas belum lengkap: " + game.save.CapCount + "/12 Cap Musim, " + game.save.TapeCount + "/7 Pita Rusak, atau Kode Suara salah.\n\n" +
-                             "Jam mundur lagi ke 00:00. Item yang kamu miliki tetap tersimpan. Pilih Lanjutkan untuk mencari sisanya.", body);
+            radio.value += Input.GetAxisRaw("Horizontal") * 3f * Time.deltaTime;
+            float error = Mathf.Clamp01(shown.puzzle.RadioError(radio.value) / 3f);
+            frequency.text = Radio() + " <size=44>MHz</size>";
+            signal.rectTransform.anchorMax = new Vector2(1f - error, 1f);
+            signal.color = Color.Lerp(new Color(0.3f, 0.9f, 0.4f), UiKit.Blood, error);
+            game.sound.SetRadio(error * 0.6f);
+            return;
         }
-        if (Button(500f, "Menu utama")) game.ToMenu();
+        if (Kind == "riddle" || Kind == "") return;
+
+        if (Kind == "tape")
+        {
+            int note = Mathf.FloorToInt((Time.time - tapeStart) / 0.7f);
+            if (note != tapeNote && note >= 0 && note < Length)
+                game.sound.Play("bip", 0.6f, 0.6f + (shown.puzzle.answer[note] - '0') * 0.25f);
+            tapeNote = note;
+        }
+        bool playing = TapePlaying;
+        replay.SetActive(Kind == "tape" && !playing);
+        bool gap = playing && (tapeNote < 0 || (Time.time - tapeStart) % 0.7f > 0.5f);
+        display.text = playing ? (gap ? "" : shown.puzzle.answer[tapeNote].ToString()) : string.Join(" ", input.PadRight(Length, '_').ToCharArray());
+
+        foreach (char c in Input.inputString)
+        {
+            if (char.IsDigit(c)) Press(c.ToString());
+            else if (c == '\b') Press("HAPUS");
+            else if (c == '\n' || c == '\r') { Press("KIRIM"); return; }
+        }
     }
 }

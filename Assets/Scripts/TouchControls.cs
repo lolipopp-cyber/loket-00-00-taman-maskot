@@ -1,108 +1,161 @@
+using System;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 /// <summary>
-/// Multi-touch controls. The left half is a floating stick and the right half turns the camera.
-/// GameDirector adds this component on Android only.
+/// On-screen controls for phones: a floating stick on the left, camera drag on the right, and round buttons.
+/// The EventSystem tracks every finger, so moving, looking and pressing work together.
 /// </summary>
 [DefaultExecutionOrder(-100)]
 public class TouchControls : MonoBehaviour
 {
-    const float H = 720f, StickRadius = 90f, LookScale = 0.12f;
+    const float StickRadius = 85f, LookScale = 0.12f;
 
-    public GameDirector game;
+    GameDirector game;
+    Canvas canvas;
+    RectTransform stickBase, knob;
+    Vector2 stickHome, stickStart, look;
+    TouchArea stick, hand;
+    bool handPressed, torchPressed;
+    Image runRing, crouchRing, handRing, handIcon;
+    Text handLabel;
 
-    int stickFinger = -1, lookFinger = -1, interactFinger = -1;
-    Vector2 stickStart, stickNow;
-    GUIStyle label;
+    public static TouchControls Create(GameDirector game, Transform hud)
+    {
+        var root = UiKit.Screen("Touch Controls", hud);
+        var controls = root.gameObject.AddComponent<TouchControls>();
+        controls.game = game;
+        controls.canvas = hud.GetComponentInParent<Canvas>();
+        controls.Build(root);
+        return controls;
+    }
 
-    static float Scale => Screen.height / H;
-    static float W => Screen.width / Scale;
+    void Build(RectTransform root)
+    {
+        var right = Area(UiKit.Fill("Look", root, new Vector2(0.45f, 0f), Vector2.one));
+        right.dragged = e => look += e.delta / canvas.scaleFactor * LookScale;
 
-    static Rect Interact => new Rect(W - 170f, H - 190f, 140f, 140f);
-    static Rect Sprint => new Rect(W - 300f, H - 130f, 110f, 100f);
-    static Rect Crouch => new Rect(W - 300f, H - 245f, 110f, 100f);
-    static Rect Torch => new Rect(W - 150f, H - 310f, 110f, 100f);
-    static Rect Pause => new Rect(W / 2f - 50f, 12f, 100f, 56f);
+        stick = Area(UiKit.Fill("Move", root, Vector2.zero, new Vector2(0.45f, 0.72f)));
+        stickHome = new Vector2(150f, 150f);
+        stickBase = UiKit.Rect("Stick", root, Vector2.zero, stickHome, Vector2.one * StickRadius * 2.2f);
+        stickBase.pivot = Vector2.one / 2f;
+        UiKit.Image(stickBase, new Color(1f, 1f, 1f, 0.55f), UiKit.Sprite("round"));
+        knob = UiKit.Rect("Knob", stickBase, Vector2.one / 2f, Vector2.zero, Vector2.one * 78f);
+        UiKit.Image(knob, new Color(0.93f, 0.87f, 0.72f, 0.8f), UiKit.Sprite("dot"));
+        stick.pressed = e =>
+        {
+            stickStart = e.position;
+            stickBase.anchoredPosition = e.position / canvas.scaleFactor;
+        };
+        stick.dragged = e => MoveStick((e.position - stickStart) / canvas.scaleFactor);
+        stick.released = ResetStick;
 
-    /// <summary>Touch position in the 720-high space that OnGUI uses.</summary>
-    static Vector2 ToGui(Vector2 p) => new Vector2(p.x, Screen.height - p.y) / Scale;
+        hand = Round(root, new Vector2(-40f, 40f), 150f, "hand", "", out handRing, out handIcon, out handLabel);
+        hand.pressed = _ => handPressed = true;
+        Round(root, new Vector2(-215f, 40f), 112f, "run", "LARI", out runRing, out _, out _).pressed = _ => Toggle(true);
+        Round(root, new Vector2(-200f, 172f), 112f, "crouch", "JONGKOK", out crouchRing, out _, out _).pressed = _ => Toggle(false);
+        Round(root, new Vector2(-60f, 215f), 100f, "torch", "SENTER", out _, out _, out _).pressed = _ => torchPressed = true;
+    }
+
+    static TouchArea Area(RectTransform rect)
+    {
+        UiKit.Image(rect, Color.clear, null, true);
+        return rect.gameObject.AddComponent<TouchArea>();
+    }
+
+    static TouchArea Round(Transform root, Vector2 position, float size, string icon, string label, out Image ring, out Image glyph, out Text text)
+    {
+        var rect = UiKit.Rect(icon, root, new Vector2(1f, 0f), position, Vector2.one * size);
+        ring = UiKit.Image(rect, Color.white, UiKit.Sprite("round"), true);
+        glyph = UiKit.Image(UiKit.Fill("Icon", rect, new Vector2(0.24f, 0.3f), new Vector2(0.76f, 0.82f)), UiKit.Paper, UiKit.Sprite("icon_" + icon));
+        text = UiKit.Text(UiKit.Fill("Label", rect, new Vector2(0f, 0.1f), new Vector2(1f, 0.32f)), label, Mathf.RoundToInt(size * 0.155f), UiKit.Paper, true);
+        return rect.gameObject.AddComponent<TouchArea>();
+    }
+
+    static void Toggle(bool run)
+    {
+        GameInput.touchSprint = run && !GameInput.touchSprint;
+        GameInput.touchCrouch = !run && !GameInput.touchCrouch;
+    }
+
+    void MoveStick(Vector2 offset)
+    {
+        Vector2 value = Vector2.ClampMagnitude(offset / StickRadius, 1f);
+        knob.anchoredPosition = value * StickRadius;
+        GameInput.touchMove = value.magnitude < 0.15f ? Vector2.zero : value;
+    }
+
+    void ResetStick()
+    {
+        GameInput.touchMove = Vector2.zero;
+        knob.anchoredPosition = Vector2.zero;
+        stickBase.anchoredPosition = stickHome;
+    }
+
+    void OnDisable()
+    {
+        ResetStick();
+        look = Vector2.zero;
+        handPressed = torchPressed = false;
+        GameInput.touchLook = Vector2.zero;
+        GameInput.touchSprint = GameInput.touchCrouch = GameInput.touchInteractDown = GameInput.touchInteractHeld = GameInput.touchTorchDown = false;
+    }
 
     void Update()
     {
-        GameInput.touchLook = Vector2.zero;
-        GameInput.touchInteractDown = GameInput.touchTorchDown = false;
-        if (game.State != GameState.Playing)
-        {
-            stickFinger = lookFinger = interactFinger = -1;
-            GameInput.touchMove = Vector2.zero;
-            GameInput.touchSprint = GameInput.touchCrouch = GameInput.touchInteractHeld = false;
-            return;
-        }
-
-        for (int i = 0; i < Input.touchCount; i++)
-        {
-            var touch = Input.GetTouch(i);
-            Vector2 p = ToGui(touch.position);
-            if (touch.phase == TouchPhase.Began) Press(touch.fingerId, p);
-            else if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled) Release(touch.fingerId);
-            else if (touch.fingerId == stickFinger) stickNow = p;
-            else if (touch.fingerId == lookFinger) GameInput.touchLook += touch.deltaPosition / Scale * LookScale;
-        }
-        // GUI space points down, the stick points up.
-        Vector2 stick = stickFinger < 0 ? Vector2.zero : Vector2.ClampMagnitude((stickNow - stickStart) / StickRadius, 1f);
-        GameInput.touchMove = stick.magnitude < 0.15f ? Vector2.zero : new Vector2(stick.x, -stick.y);
-        GameInput.touchInteractHeld = interactFinger >= 0;
+        // Each press and drag is handed to the game for exactly one frame.
+        GameInput.touchLook = look;
+        GameInput.touchInteractDown = handPressed;
+        GameInput.touchTorchDown = torchPressed;
+        GameInput.touchInteractHeld = hand.Held;
+        look = Vector2.zero;
+        handPressed = torchPressed = false;
+        Refresh();
     }
 
-    void Press(int finger, Vector2 p)
+    public void Refresh()
     {
-        if (Pause.Contains(p)) game.SetPaused(true);
-        else if (Interact.Contains(p)) { interactFinger = finger; GameInput.touchInteractDown = true; }
-        else if (Torch.Contains(p)) GameInput.touchTorchDown = true;
-        else if (Sprint.Contains(p))
-        {
-            GameInput.touchSprint = !GameInput.touchSprint;
-            GameInput.touchCrouch = false;
-        }
-        else if (Crouch.Contains(p))
-        {
-            GameInput.touchCrouch = !GameInput.touchCrouch;
-            GameInput.touchSprint = false;
-        }
-        else if (p.x < W / 2f && stickFinger < 0) { stickFinger = finger; stickStart = stickNow = p; }
-        else if (p.x >= W / 2f && lookFinger < 0) lookFinger = finger;
+        runRing.color = GameInput.touchSprint ? UiKit.Blood : Color.white;
+        crouchRing.color = GameInput.touchCrouch ? UiKit.Amber : Color.white;
+        var player = game.player;
+        bool ready = player.Hidden != null || player.Target != null;
+        handRing.color = hand.Held ? UiKit.Blood : ready ? UiKit.Amber : new Color(1f, 1f, 1f, 0.45f);
+        handIcon.color = ready ? UiKit.Paper : new Color(0.93f, 0.87f, 0.72f, 0.4f);
+        handLabel.text = player.Hidden != null ? "KELUAR" : player.Target != null ? player.Target.Verb : "";
+    }
+}
+
+/// <summary>Forwards finger events from one UI rect.</summary>
+public class TouchArea : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IInitializePotentialDragHandler, IDragHandler
+{
+    public Action<PointerEventData> pressed, dragged;
+    public Action released;
+    public bool Held => finger != None;
+
+    const int None = int.MinValue;
+    int finger = None;
+
+    public void OnPointerDown(PointerEventData e)
+    {
+        if (Held) return;
+        finger = e.pointerId;
+        pressed?.Invoke(e);
     }
 
-    void Release(int finger)
+    public void OnInitializePotentialDrag(PointerEventData e) => e.useDragThreshold = false;
+
+    public void OnDrag(PointerEventData e)
     {
-        if (finger == stickFinger) stickFinger = -1;
-        if (finger == lookFinger) lookFinger = -1;
-        if (finger == interactFinger) interactFinger = -1;
+        if (e.pointerId == finger) dragged?.Invoke(e);
     }
 
-    void OnGUI()
+    public void OnPointerUp(PointerEventData e)
     {
-        if (game.State != GameState.Playing) return;
-        if (label == null) label = new GUIStyle(GUI.skin.label) { fontSize = 20, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-        GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1f));
-        Draw(Interact, "E", GameInput.touchInteractHeld);
-        Draw(Sprint, "LARI", GameInput.touchSprint);
-        Draw(Crouch, "JONGKOK", GameInput.touchCrouch);
-        Draw(Torch, "SENTER", false);
-        Draw(Pause, "JEDA", false);
-        Vector2 center = stickFinger < 0 ? new Vector2(170f, H - 160f) : stickStart;
-        Vector2 knob = stickFinger < 0 ? center : center + Vector2.ClampMagnitude(stickNow - stickStart, StickRadius);
-        Draw(new Rect(center.x - StickRadius, center.y - StickRadius, StickRadius * 2f, StickRadius * 2f), "", false);
-        Draw(new Rect(knob.x - 35f, knob.y - 35f, 70f, 70f), "", true);
+        if (e.pointerId != finger) return;
+        finger = None;
+        released?.Invoke();
     }
 
-    void Draw(Rect r, string text, bool on)
-    {
-        var old = GUI.color;
-        GUI.color = new Color(1f, 1f, 1f, on ? 0.4f : 0.13f);
-        GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, GUI.color, 0f, r.height / 2f);
-        GUI.color = new Color(1f, 1f, 1f, 0.85f);
-        GUI.Label(r, text, label);
-        GUI.color = old;
-    }
+    void OnDisable() => finger = None;
 }

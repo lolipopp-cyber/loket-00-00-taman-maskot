@@ -24,28 +24,45 @@ public static class MonsterFactory
         return m;
     }
 
-    static Material Rubber(string hex) => Shapes.Mat(Shapes.Hex(hex), 0.75f);
+    static Material Rubber(string hex) => Shapes.Mat(Shapes.Hex(hex), 0.5f, 0f, "Rubber");
 
-    static void Face(Transform head, float width, float eyeY, float z, float eye, Color iris)
+    /// <summary>Sunken eyes with heavy lids and black tears.</summary>
+    static void Face(Transform head, float width, float eyeY, float z, float eye, Color iris, Material skin)
     {
+        var ink = Shapes.Mat(Ink, 0.85f);
         for (int s = -1; s <= 1; s += 2)
         {
             // The right eye is larger: the mascot faces are broken.
             float size = s > 0 ? eye * 1.35f : eye;
-            Shapes.Part(PrimitiveType.Sphere, head, new Vector3(s * width, eyeY, z), Vector3.one * size, Shapes.Mat(new Color(0.92f, 0.9f, 0.82f), 0.8f));
-            Shapes.Part(PrimitiveType.Sphere, head, new Vector3(s * width, eyeY, z + size * 0.4f), Vector3.one * size * 0.4f, Shapes.Mat(iris, 0.9f, 3f));
+            var at = new Vector3(s * width, eyeY, z);
+            Shapes.Part(PrimitiveType.Sphere, head, at + Vector3.back * size * 0.12f, new Vector3(size * 1.5f, size * 1.45f, size * 0.9f), ink);
+            Shapes.Part(PrimitiveType.Sphere, head, at, Vector3.one * size, Shapes.Mat(new Color(0.8f, 0.74f, 0.58f), 0.9f));
+            Shapes.Part(PrimitiveType.Sphere, head, at + Vector3.forward * size * 0.36f, Vector3.one * size * 0.36f, Shapes.Mat(iris, 0.9f, 3f));
+            Shapes.Part(PrimitiveType.Sphere, head, at + Vector3.forward * size * 0.5f, Vector3.one * size * 0.13f, ink);
+            Shapes.Part(PrimitiveType.Sphere, head, at + new Vector3(0f, size * 0.34f, -size * 0.02f), new Vector3(size * 1.25f, size * 0.62f, size * 1.12f), skin, false, new Vector3(0f, 0f, s * 17f));
+            for (int i = 0; i < 3; i++)
+            {
+                float length = size * (0.9f - i * 0.22f);
+                Shapes.Part(PrimitiveType.Capsule, head, at + new Vector3((i - 1) * size * 0.3f, -size * 0.5f - length * 0.5f, size * 0.02f), new Vector3(size * 0.1f, length * 0.6f, size * 0.2f), ink);
+            }
         }
     }
 
+    /// <summary>A wide mouth with two rows of crooked fangs.</summary>
     static void Mouth(Transform head, float y, float z, float width, int teeth)
     {
-        Shapes.Part(PrimitiveType.Sphere, head, new Vector3(0f, y, z), new Vector3(width, width * 0.55f, 0.15f), Shapes.Mat(Ink, 0.9f));
-        for (int i = 0; i < teeth; i++)
-        {
-            float x = Mathf.Lerp(-width * 0.36f, width * 0.36f, i / (teeth - 1f));
-            Shapes.Part(PrimitiveType.Cube, head, new Vector3(x, y + width * 0.14f, z + 0.07f), new Vector3(width * 0.09f, width * 0.2f, 0.04f),
-                Shapes.Mat(new Color(0.85f, 0.8f, 0.6f), 0.6f), false, new Vector3(0f, 0f, i % 2 == 0 ? 12f : -9f));
-        }
+        Shapes.Part(PrimitiveType.Sphere, head, new Vector3(0f, y, z), new Vector3(width, width * 0.6f, 0.17f), Shapes.Mat(new Color(0.09f, 0.005f, 0.01f), 0.95f));
+        var bone = Shapes.Mat(new Color(0.72f, 0.63f, 0.4f), 0.7f);
+        for (int row = -1; row <= 1; row += 2)
+            for (int i = 0; i < teeth; i++)
+            {
+                float u = Mathf.Lerp(-0.84f, 0.84f, (i + (row > 0 ? 0f : 0.5f)) / (teeth - 0.5f));
+                float curve = Mathf.Sqrt(1f - u * u);
+                float length = width * 0.3f * curve * (i % 3 == 1 ? 1.25f : 0.85f);
+                var root = new Vector3(u * width * 0.5f, y + row * width * 0.29f * curve, z + 0.08f * curve);
+                Shapes.Lathe("Fang", head, root, new Vector3(width * 0.055f, length, width * 0.05f), new Vector3(row > 0 ? 180f : 0f, 0f, (i % 2 == 0 ? 7f : -6f)), bone,
+                    new Vector2(1f, 0f), new Vector2(0.85f, 0.35f), new Vector2(0.45f, 0.75f), new Vector2(0f, 1f));
+            }
     }
 
     static Transform Limb(Transform root, Vector3 hip, float length, float width, Material mat)
@@ -73,17 +90,22 @@ public static class MonsterFactory
         m.neckBase = 1.55f;
         m.head.localPosition = Vector3.up * 2.05f;
         Shapes.Part(PrimitiveType.Sphere, m.head, Vector3.zero, new Vector3(0.75f, 0.7f, 0.65f), yellow);
-        // TOA horn
-        for (int i = 0; i < 5; i++)
-            Shapes.Part(PrimitiveType.Cylinder, m.head, new Vector3(0f, 0.38f, -0.1f + i * 0.09f), new Vector3(0.18f + i * 0.11f, 0.045f, 0.18f + i * 0.11f),
-                Shapes.Mat(new Color(0.55f, 0.56f, 0.58f), 0.7f), false, new Vector3(90f, 0f, 0f));
-        Face(m.head, 0.17f, 0.06f, 0.28f, 0.17f, Color.red);
-        Mouth(m.head, -0.17f, 0.28f, 0.4f, 6);
+        // TOA horn: hollow, dented, with a red glow deep inside.
+        var tin = Shapes.Mat(new Color(0.5f, 0.5f, 0.47f), 0.6f, 0f, "Rubber");
+        var horn = new GameObject("Horn").transform;
+        horn.SetParent(m.head, false);
+        horn.localPosition = new Vector3(0.03f, 0.3f, -0.08f);
+        horn.localEulerAngles = new Vector3(62f, 0f, -9f);
+        Shapes.Lathe("Horn", horn, Vector3.zero, Vector3.one, Vector3.zero, tin,
+            new Vector2(0.07f, 0f), new Vector2(0.09f, 0.12f), new Vector2(0.14f, 0.26f), new Vector2(0.24f, 0.4f), new Vector2(0.4f, 0.5f), new Vector2(0.43f, 0.51f), new Vector2(0.43f, 0.48f));
+        Shapes.Part(PrimitiveType.Sphere, horn, new Vector3(0f, 0.2f, 0f), Vector3.one * 0.17f, Shapes.Mat(new Color(1f, 0.1f, 0.04f), 0.5f, 2.5f));
+        Face(m.head, 0.16f, 0.07f, 0.27f, 0.16f, Color.red, yellow);
+        Mouth(m.head, -0.17f, 0.25f, 0.5f, 8);
     }
 
     static void Kucing(Monster m, Transform root)
     {
-        var purple = Shapes.Mat(Shapes.Hex("#6B2FA0"), 0.1f);
+        var purple = Shapes.Mat(Shapes.Hex("#6B2FA0"), 0.1f, 0f, "Rubber");
         Shapes.Part(PrimitiveType.Capsule, root, new Vector3(0f, 1f, -0.1f), new Vector3(0.75f, 0.85f, 0.75f), purple, false, new Vector3(25f, 0f, 0f));
         m.limbs = new[] { Limb(root, new Vector3(-0.25f, 0.75f, -0.25f), 0.75f, 0.2f, purple), Limb(root, new Vector3(0.25f, 0.75f, -0.25f), 0.75f, 0.2f, purple),
                           Limb(root, new Vector3(0.38f, 1.3f, 0.25f), 1.25f, 0.16f, purple), Limb(root, new Vector3(-0.38f, 1.3f, 0.25f), 1.25f, 0.16f, purple) };
@@ -112,7 +134,7 @@ public static class MonsterFactory
         m.head.localPosition = Vector3.up * 1.35f;
         Shapes.Part(PrimitiveType.Cube, m.head, Vector3.zero, new Vector3(2f, 1.9f, 1.4f), red);
         Shapes.Part(PrimitiveType.Cube, m.head, new Vector3(0f, 0.75f, 0.71f), new Vector3(1.1f, 0.28f, 0.05f), Shapes.Mat(new Color(1f, 0.55f, 0.1f), 0.5f, 3f));
-        Face(m.head, 0.5f, 0.25f, 0.72f, 0.42f, Color.red);
+        Face(m.head, 0.5f, 0.25f, 0.72f, 0.42f, Color.red, red);
         Mouth(m.head, -0.45f, 0.72f, 1.4f, 10);
         for (int s = -1; s <= 1; s += 2)
             Shapes.Part(PrimitiveType.Capsule, m.head, new Vector3(s * 0.5f, 1.05f, 0.4f), new Vector3(0.07f, 0.35f, 0.07f), red, false, new Vector3(30f, 0f, s * -20f));
@@ -150,7 +172,7 @@ public static class MonsterFactory
         Shapes.Part(PrimitiveType.Sphere, m.head, new Vector3(0f, -0.1f, 0.35f), new Vector3(0.62f, 0.4f, 0.65f), green);
         for (int i = 0; i < 5; i++)
             Shapes.Part(PrimitiveType.Cube, root, new Vector3(0f, 2.3f - i * 0.28f, -0.2f - i * 0.1f), Vector3.one * 0.2f, ink, false, new Vector3(45f, 0f, 0f));
-        Face(m.head, 0.2f, 0.2f, 0.3f, 0.19f, new Color(1f, 0.4f, 0f));
+        Face(m.head, 0.2f, 0.2f, 0.3f, 0.19f, new Color(1f, 0.4f, 0f), green);
         Mouth(m.head, -0.12f, 0.64f, 0.45f, 8);
     }
 
@@ -170,7 +192,7 @@ public static class MonsterFactory
                           Limb(root, new Vector3(0.75f, 1.8f, 0.1f), 1.5f, 0.2f, Rubber("#6B2FA0")), Limb(root, new Vector3(-0.75f, 1.8f, 0.1f), 1.3f, 0.2f, Rubber("#E8B80C")) };
         m.head.localPosition = new Vector3(0f, 2.3f, 0.2f);
         Shapes.Part(PrimitiveType.Sphere, m.head, Vector3.zero, new Vector3(0.95f, 0.85f, 0.8f), Rubber("#E3D3A4"));
-        Face(m.head, 0.22f, 0.1f, 0.33f, 0.24f, Color.red);
+        Face(m.head, 0.22f, 0.1f, 0.33f, 0.24f, Color.red, Rubber("#E3D3A4"));
         Shapes.Part(PrimitiveType.Sphere, m.head, new Vector3(0f, 0.32f, 0.32f), Vector3.one * 0.14f, Shapes.Mat(Color.red, 0.9f, 3f));
         Mouth(m.head, -0.2f, 0.36f, 0.6f, 9);
         for (int i = 0; i < 7; i++)

@@ -1,8 +1,16 @@
-# LOKET 00:00 — Taman Maskot v1.0.0
+# LOKET 00:00 — Taman Maskot v1.1.0
 
 Horror first-person dengan teka-teki absurd dan kejar-kejaran. Terminal bus yang tidak ada di peta mengunci kamu dalam 365 shift malam. Setiap 00:00, jam berdetak mundur ke -00:01, dan para maskot mulai berpatroli.
 
-> Build ini lolos kompilasi, tetapi belum dimainkan atau diuji. Laporkan bug lewat tab Issues.
+> Build ini lolos kompilasi, tetapi belum diuji dengan dimainkan. Laporkan bug lewat tab Issues.
+
+## Yang baru di v1.1.0
+
+- Perbaikan untuk sentuhan yang tidak terbaca saat bermain di Android.
+- Semua layar dibuat ulang: menu 3D, tombol karcis, mesin terminal, dan HUD.
+- Kontrol sentuh baru. Tombol tangan menyala saat ada benda yang bisa dipakai.
+- Ikon aplikasi baru dan bentuk maskot yang lebih menyeramkan.
+- Tiga musik latar: menu, lorong, dan kejaran. Volumenya bisa diatur.
 
 ## Cara memasang di Windows
 
@@ -33,7 +41,7 @@ Kontrol PC:
 - **F**: senter
 - **Esc**: jeda atau tutup terminal
 
-Kontrol Android: geser sisi kiri layar untuk bergerak dan sisi kanan untuk melihat. Tombol **E**, **LARI**, **JONGKOK**, **SENTER**, dan **JEDA** ada di layar.
+Kontrol Android: geser sisi kiri layar untuk bergerak dan sisi kanan untuk melihat. Tombol **tangan** memakai benda (tahan untuk tuas). **LARI**, **JONGKOK**, **SENTER**, dan jeda ada di layar.
 
 **Mode Normal** berisi 365 malam. **Tester Speedrun** berisi 15 malam dan melewati semua lapisan.
 
