@@ -766,7 +766,7 @@ def ulat():
     # The destination board still says 0
     sculpt('Board', lambda p: box(p, (0, 0.66, 2.10), (0.60, 0.07, 0.15), 0.03) + noise(p, 9, 8) * 0.008, (-0.72, 0.5, 1.88), (0.72, 0.8, 2.32), 0.022, 700, [m['dark']], None, 'Head')
     curve = bpy.data.curves.new('Text', 'FONT')
-    curve.body, curve.size, curve.align_x, curve.align_y, curve.extrude = 'TAMAN 0', 0.25, 'CENTER', 'CENTER', 0.006
+    curve.body, curve.size, curve.align_x, curve.align_y, curve.extrude = 'PARK 0', 0.25, 'CENTER', 'CENTER', 0.006
     text = bpy.data.objects.new('Text', curve)
     bpy.context.collection.objects.link(text)
     letters = bpy.data.meshes.new_from_object(text)

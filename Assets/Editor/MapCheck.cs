@@ -262,7 +262,7 @@ public static partial class ArtStudio
     {
         var ui = game.GetComponent<HudUI>();
         ui.game = game;
-        ui.forceTouch = true;
+        ui.forceTouch = Array.IndexOf(Environment.GetCommandLineArgs(), "-pc") < 0;
         ui.Build();
         ui.Root.renderMode = RenderMode.ScreenSpaceCamera;
         ui.Root.worldCamera = game.player.cam;
@@ -319,7 +319,7 @@ public static partial class ArtStudio
                 (mission.Bubu, 3, new Vector3(-30f, 0f, 11.4f), new Vector3(-26.8f, 0.05f, 11.6f), MascotAnimator.Run, 0.2f),
                 (mission.Ambusher, 7, new Vector3(-38.6f, 0f, 41.6f), new Vector3(-35f, 0.05f, 41.7f), MascotAnimator.Run, 0.2f),
                 (mission.Crawler, 8, new Vector3(-48f, -8f, 89f), new Vector3(-48f, -7.95f, 84.6f), MascotAnimator.Walk, 0.3f),
-                (mission.Warden, 13, new Vector3(9.7f, 5f, 57.6f), new Vector3(9.7f, 5.05f, 53.8f), MascotAnimator.Run, 0.2f),
+                (mission.Warden, 13, new Vector3(14f, 5f, 58f), new Vector3(10f, 5.05f, 57.9f), MascotAnimator.Run, 0.2f),
                 (mission.Prototype, 16, new Vector3(33f, 5f, 40f), new Vector3(27.6f, 5.05f, 40f), MascotAnimator.Reveal, 1.1f),
             };
             var scare = game.GetComponent<JumpscareController>();

@@ -74,7 +74,7 @@ public static partial class ArtStudio
             game.NewGame(true, 4321);
             SolveTerminals(game);
             game.UseExit();
-            Expect(game.shift.currentShift == 27 && game.FuseNight && game.level.fuseBox != null, "the speedrun has the panel on its second night");
+            Expect(game.shift.currentShift == 1 + ShiftData.SpeedrunStep && game.FuseNight && game.level.fuseBox != null, "the speedrun has the panel on its second night");
             CheckHiding(game);
             CheckSenses(game);
             CheckWalls(game);

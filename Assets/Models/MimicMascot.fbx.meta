@@ -32,9 +32,9 @@ ModelImporter:
     extraUserProperties: []
     clipAnimations:
     - serializedVersion: 16
-      name: Disguise_Idle
-      takeName: Disguise_Idle
-      internalID: 51575487688985795
+      name: Idle_Twitch
+      takeName: Idle_Twitch
+      internalID: 3679211481438704548
       firstFrame: 0
       lastFrame: 120
       wrapMode: 0
@@ -61,9 +61,9 @@ ModelImporter:
       maskSource: {instanceID: 0}
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
-      name: Disguise_Walk
-      takeName: Disguise_Walk
-      internalID: 31640469868063553
+      name: Walk_Limp
+      takeName: Walk_Limp
+      internalID: -3186694690007085472
       firstFrame: 0
       lastFrame: 36
       wrapMode: 0
@@ -90,9 +90,9 @@ ModelImporter:
       maskSource: {instanceID: 0}
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
-      name: Transform_Reveal
-      takeName: Transform_Reveal
-      internalID: 2884985929897839778
+      name: Disguise_Reveal
+      takeName: Disguise_Reveal
+      internalID: -5331727827495068354
       firstFrame: 0
       lastFrame: 72
       wrapMode: 0
@@ -148,9 +148,9 @@ ModelImporter:
       maskSource: {instanceID: 0}
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
-      name: Mimic_Attack
-      takeName: Mimic_Attack
-      internalID: 6363937663206413644
+      name: Jumpscare_Attack
+      takeName: Jumpscare_Attack
+      internalID: 6873730326031664863
       firstFrame: 0
       lastFrame: 36
       wrapMode: 0

@@ -34,7 +34,7 @@ public static class StoryPlan
         new StoryStep { chapter = 1, kind = MissionItem.Kind.Terminal, first = 0, puzzle = "clock", objective = "Set the clock terminal beside the foundry gate", then = StoryEvent.OpenFoundry },
         // Chapter 2
         new StoryStep { chapter = 2, kind = MissionItem.Kind.Lever, first = 1, objective = "Pull the power lever at the far end of the foundry" },
-        new StoryStep { chapter = 2, kind = MissionItem.Kind.Card, first = 1, objective = "Find the foreman's card on the storage racks" },
+        new StoryStep { chapter = 2, kind = MissionItem.Kind.Card, first = 1, objective = "Find the foreman's card on the crates by the gate" },
         new StoryStep { chapter = 2, kind = MissionItem.Kind.Reader, first = 1, objective = "Use the card at the generator shutter", then = StoryEvent.OpenShutter },
         new StoryStep { chapter = 2, kind = MissionItem.Kind.Lever, first = 2, objective = "Start the generator", then = StoryEvent.StartMimicChase },
         new StoryStep { chapter = 2, kind = MissionItem.Kind.LabSwitch, first = 0, chase = true, objective = "RUN! Seal the lab door behind you", then = StoryEvent.SealLab },

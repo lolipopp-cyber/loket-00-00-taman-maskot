@@ -6,7 +6,7 @@ using UnityEngine;
 /// <summary>Films the raw pictures for the six VHS tapes on the real map. Every shot is as long as its spoken line. tools/make_vhs.py turns them into videos.</summary>
 public static partial class ArtStudio
 {
-    const int TapeRate = 8, TapeWidth = 960, TapeHeight = 540;
+    const int TapeRate = 8, TapeWidth = 640, TapeHeight = 360; // a VHS tape holds even less
 
     /// <summary>Batch mode: -executeMethod ArtStudio.FilmTapes -previewDir FOLDER [-only PREFIX]</summary>
     public static void FilmTapes()
@@ -114,8 +114,8 @@ public static partial class ArtStudio
 
             // Chapter 4: the private camera of the Director
             Scene(13);
-            Star(mission.Warden, V(9.7f, 5f, 58.6f), 180f);
-            Film("tape4_a", V(9.7f, 7f, 52.4f), V(9.7f, 6.8f, 53.4f), V(9.7f, 6.4f, 58.6f), V(9.7f, 6.6f, 58.6f), 0f, true, t => mission.Warden.Pose(MascotAnimator.Idle, t % 4f));
+            Star(mission.Warden, V(14f, 5f, 58.2f), 270f);
+            Film("tape4_a", V(8.4f, 7.4f, 57.6f), V(9.6f, 7f, 57.8f), V(14f, 6.2f, 58.2f), V(14f, 6.5f, 58.2f), 0f, true, t => mission.Warden.Pose(MascotAnimator.Idle, t % 4f));
             mission.Warden.gameObject.SetActive(false);
             Film("tape4_b", V(9.8f, 6.6f, 60.6f), V(9.8f, 6.6f, 62f), V(9.9f, 6.6f, 69.5f), V(9.9f, 6.6f, 69.5f), 0.15f, true);
             Film("tape4_c", V(-3.6f, 6.7f, 44.2f), V(-2.6f, 6.7f, 43.2f), V(4f, 6.6f, 34f), V(8f, 6.6f, 36f), 0.15f, true);

@@ -392,6 +392,8 @@ public class HudUI : MonoBehaviour
         bool shown = game.voice.Subtitle != "" && state != GameState.Caught && state != GameState.Video && state != GameState.Paused && state != GameState.Menu;
         if (shown)
         {
+            // Below the panel of a puzzle, not on its keys
+            ((RectTransform)subtitleGroup.transform).anchoredPosition = new Vector2(0f, state == GameState.Puzzle ? 2f : 34f);
             subtitle.text = game.voice.Subtitle;
             speaker.text = game.voice.Current.speaker;
             speaker.color = game.voice.Current.speaker == "THE DIRECTOR" ? UiKit.Amber : UiKit.Blood;

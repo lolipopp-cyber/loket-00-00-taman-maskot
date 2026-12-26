@@ -124,7 +124,7 @@ public static partial class ArtStudio
         var game = Object.FindFirstObjectByType<GameDirector>();
         var ui = game.GetComponent<HudUI>();
         ui.game = game;
-        ui.forceTouch = true;
+        ui.forceTouch = Array.IndexOf(Environment.GetCommandLineArgs(), "-pc") < 0;
         Call(game.player, "Awake");
         Call(game.sound, "Awake");
         Call(game.voice, "Awake");
@@ -136,10 +136,23 @@ public static partial class ArtStudio
         ui.Root.planeDistance = 0.1f;
 
         Shot(ui, game, "menu");
+        SaveSystem.Current.archives.Add(1);
+        SaveSystem.Current.archives.Add(104);
+        foreach (string popup in new[] { "library", "settings", "help" })
+        {
+            var panel = (GameObject)typeof(HudUI).GetField(popup, Any).GetValue(ui);
+            if (popup == "library") Call(ui, "OpenLibrary");
+            panel.SetActive(true);
+            Shot(ui, game, "menu_" + popup);
+            panel.SetActive(false);
+        }
         Object.DestroyImmediate(Object.FindFirstObjectByType<MenuStage>().gameObject);
         game.NewGame(true, 1234);
         game.shift.noiseLevel = 58f;
+        game.voice.Interrupt("dir_ch");
+        Call(game.voice, "Update");
         Shot(ui, game, "hud");
+        game.voice.Silence();
         game.shift.noiseLevel = 90f;
         game.shift.isBeingChased = true;
         var next = game.level.maze.Path(Vector2Int.zero, game.level.Cells[game.level.Cells.Count - 1])[0];
@@ -199,7 +212,7 @@ public static partial class ArtStudio
         var game = Object.FindFirstObjectByType<GameDirector>();
         var ui = game.GetComponent<HudUI>();
         ui.game = game;
-        ui.forceTouch = true;
+        ui.forceTouch = Array.IndexOf(Environment.GetCommandLineArgs(), "-pc") < 0;
         Call(game.player, "Awake");
         Call(game.sound, "Awake");
         Call(game.voice, "Awake");
@@ -259,9 +272,11 @@ public static partial class ArtStudio
         // In the game the UI is drawn after post-processing, so it gets its own camera here.
         const int uiLayer = 5;
         foreach (var t in ui.Root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = uiLayer;
+        // 20:9 with touch controls, or 16:9 for the PC
+        int high = Array.IndexOf(args, "-pc") >= 0 ? 900 : 720;
         var cam = game.player.cam;
         cam.cullingMask = ~(1 << uiLayer);
-        Save(cam, 1600, 720, path, false);
+        Save(cam, 1600, high, path, false);
         if (!ui.Root.enabled) return;
         var glass = new GameObject("UI Camera").AddComponent<Camera>();
         glass.cullingMask = 1 << uiLayer;
@@ -269,23 +284,27 @@ public static partial class ArtStudio
         glass.nearClipPlane = 0.05f;
         glass.allowHDR = false;
         ui.Root.worldCamera = glass;
+        // The blur of a capture never touches the words.
+        bool blur = game.captureBlur.isActive;
+        game.captureBlur.SetActive(false);
         // One picture on black and one on white give the exact transparency.
         glass.backgroundColor = Color.black;
-        Save(glass, 1600, 720, path + ".b.png", false);
+        Save(glass, 1600, high, path + ".b.png", false);
         glass.backgroundColor = Color.white;
-        Save(glass, 1600, 720, path + ".w.png", false);
+        Save(glass, 1600, high, path + ".w.png", false);
         Color32[] scene = Read(path), black = Read(path + ".b.png"), white = Read(path + ".w.png");
         for (int i = 0; i < scene.Length; i++)
         {
             float through = Mathf.Clamp01((white[i].g - black[i].g) / 255f);
             scene[i] = new Color32(Over(black[i].r, scene[i].r, through), Over(black[i].g, scene[i].g, through), Over(black[i].b, scene[i].b, through), 255);
         }
-        var image = new Texture2D(1600, 720, TextureFormat.RGB24, false);
+        var image = new Texture2D(1600, high, TextureFormat.RGB24, false);
         image.SetPixels32(scene);
         File.WriteAllBytes(path, image.EncodeToPNG());
         File.Delete(path + ".b.png");
         File.Delete(path + ".w.png");
         Object.DestroyImmediate(glass.gameObject);
+        game.captureBlur.SetActive(blur);
     }
 
     static byte Over(byte top, byte below, float through) => (byte)Mathf.Min(255f, top + below * through);
