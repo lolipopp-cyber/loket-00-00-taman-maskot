@@ -16,11 +16,17 @@ public class HudUI : MonoBehaviour
     GameObject hud, playOnly, settings, help, keypad, riddle, radioBox, replay, chaseText;
     TouchControls touch;
     Button resume;
-    Text night, layer, stats, notice, menuNotice, prompt, puzzleText, display, mirror, storyTitle, storyBody, storyButton, frequency;
+    const int NoiseBars = 31;
+    readonly Text[] stats = new Text[3];
+    Text night, layer, notice, menuNotice, prompt, puzzleText, display, mirror, storyTitle, storyBody, storyButton, frequency;
     Text[] options;
     Image stamina, hold, danger, signal;
-    Slider radio, sensitivity, volume, music;
-    RectTransform crosshair, tickets;
+    Slider radio, sensitivity, volume, music, flash;
+    RectTransform crosshair, tickets, caught;
+    RectTransform[] ghosts;
+    Image scratches;
+    CanvasGroup fading;
+    float changedAt;
 
     string input = "", firstError;
     Text errorText;
@@ -70,6 +76,7 @@ public class HudUI : MonoBehaviour
     {
         var rect = UiKit.Screen(state.ToString(), Root.transform);
         UiKit.Image(rect, new Color(0.02f, 0.015f, 0.015f, darkness), null, darkness > 0f);
+        rect.gameObject.AddComponent<CanvasGroup>();
         screens[state] = rect.gameObject;
         return rect;
     }
@@ -82,18 +89,36 @@ public class HudUI : MonoBehaviour
 
         if (GameInput.Touch || forceTouch) touch = TouchControls.Create(game, root);
 
-        night = Label(root, TopLeft, new Vector2(28f, -18f), new Vector2(420f, 48f), 44, UiKit.Paper, true, TextAnchor.MiddleLeft);
-        layer = Label(root, TopLeft, new Vector2(29f, -64f), new Vector2(480f, 24f), 18, UiKit.Dim, false, TextAnchor.MiddleLeft);
-        Label(root, TopLeft, new Vector2(29f, -98f), new Vector2(60f, 20f), 18, UiKit.Dim, true, TextAnchor.MiddleLeft).text = "SUARA";
-        for (int i = 0; i < 20; i++)
-            noiseTicks.Add(UiKit.Image(UiKit.Rect("Tick", root, TopLeft, new Vector2(92f + i * 9f, -100f), new Vector2(6f, 16f)), Color.white));
-        Label(root, TopLeft, new Vector2(29f, -122f), new Vector2(60f, 20f), 18, UiKit.Dim, true, TextAnchor.MiddleLeft).text = "NAPAS";
-        var track = UiKit.Rect("Stamina", root, TopLeft, new Vector2(92f, -129f), new Vector2(177f, 6f));
-        UiKit.Image(track, new Color(0f, 0f, 0f, 0.7f));
-        stamina = UiKit.Image(UiKit.Fill("Value", track, Vector2.zero, Vector2.one), UiKit.Paper);
+        // Time card: night, layer, noise and breath
+        var card = Plate(root, TopLeft, new Vector2(18f, -14f), new Vector2(356f, 164f));
+        Label(card, TopLeft, new Vector2(22f, -16f), new Vector2(100f, 20f), 19, UiKit.Dim, true, TextAnchor.MiddleLeft).text = "M A L A M";
+        night = Label(card, TopLeft, new Vector2(20f, -34f), new Vector2(220f, 54f), 58, UiKit.Paper, true, TextAnchor.MiddleLeft);
+        layer = Label(card, TopRight, new Vector2(-20f, -18f), new Vector2(170f, 64f), 16, UiKit.Dim, false, TextAnchor.UpperRight);
+        Icon(card, "ear", new Vector2(20f, -96f));
+        for (int i = 0; i < NoiseBars; i++)
+        {
+            var bar = UiKit.Rect("Bar", card, TopLeft, new Vector2(54f + i * 9.2f, -107f), new Vector2(4.5f, 4f));
+            bar.pivot = new Vector2(0f, 0.5f);
+            noiseTicks.Add(UiKit.Image(bar, Color.white));
+        }
+        Icon(card, "lungs", new Vector2(20f, -126f));
+        var track = UiKit.Rect("Breath", card, TopLeft, new Vector2(54f, -130f), new Vector2(280f, 13f));
+        UiKit.Image(track, new Color(0f, 0f, 0f, 0.75f), UiKit.Sprite("brush"));
+        stamina = UiKit.Image(UiKit.Screen("Value", track), UiKit.Paper, UiKit.Sprite("brush"));
+        stamina.type = Image.Type.Filled;
+        stamina.fillMethod = Image.FillMethod.Horizontal;
 
-        stats = Label(root, TopRight, new Vector2(GameInput.Touch || forceTouch ? -112f : -28f, -20f), new Vector2(300f, 90f), 22, UiKit.Paper, true, TextAnchor.UpperRight);
-        notice = Label(root, Top, new Vector2(0f, -150f), new Vector2(640f, 80f), 22, UiKit.Paper, false, TextAnchor.UpperCenter);
+        // What is left to find
+        var list = Plate(root, TopRight, new Vector2(GameInput.Touch || forceTouch ? -108f : -18f, -14f), new Vector2(250f, 62f));
+        string[] icons = { "terminal", "cap", "tape" };
+        for (int i = 0; i < 3; i++)
+        {
+            Icon(list, icons[i], new Vector2(16f + i * 76f, -19f));
+            stats[i] = Label(list, TopLeft, new Vector2(44f + i * 76f, -17f), new Vector2(60f, 28f), 25, i == 0 ? UiKit.Amber : UiKit.Paper, true, TextAnchor.MiddleLeft);
+        }
+
+        // Subtitles stay below the middle, so they never cover the mascot's face.
+        notice = Label(root, Bottom, new Vector2(0f, 84f), new Vector2(560f, 80f), 22, UiKit.Paper, false, TextAnchor.LowerCenter);
         chaseText = Label(root, Top, new Vector2(0f, -30f), new Vector2(300f, 56f), 54, UiKit.Blood, true, TextAnchor.MiddleCenter).gameObject;
         chaseText.GetComponent<Text>().text = "LARI!";
 
@@ -155,12 +180,50 @@ public class HudUI : MonoBehaviour
         UiKit.Ticket(root, Center, new Vector2(0f, -90f), size, "MENU UTAMA", () => game.ToMenu());
     }
 
+    static readonly Vector2 CaughtAt = new Vector2(0f, 116f);
+
     void BuildCaught()
     {
         var root = AddScreen(GameState.Caught, 0f);
-        UiKit.Image(UiKit.Screen("Blood", root), new Color(0.6f, 0f, 0f, 0.95f), UiKit.Sprite("vignette"));
-        Label(root, Bottom, new Vector2(0f, 60f), new Vector2(800f, 110f), 104, UiKit.Blood, true, TextAnchor.MiddleCenter).text = "TERTANGKAP";
+        UiKit.Image(UiKit.Screen("Dark", root), new Color(0.05f, 0f, 0f, 1f), UiKit.Sprite("vignette"));
+        UiKit.Image(UiKit.Screen("Blood", root), new Color(0.30f, 0f, 0f, 0.75f), UiKit.Sprite("vignette"));
+        scratches = UiKit.Image(UiKit.Fill("Scratches", root, new Vector2(-0.04f, -0.04f), new Vector2(1.04f, 1.04f)), new Color(1f, 0.9f, 0.8f, 0.30f), UiKit.Sprite("scratches"));
+        caught = UiKit.Rect("Title", root, Bottom, CaughtAt, new Vector2(1100f, 130f));
+        // Two ghosts behind the title look like a torn video signal.
+        ghosts = new[] { Word(new Color(0.1f, 0.75f, 0.8f, 0.35f)), Word(new Color(1f, 0.05f, 0f, 0.5f)) };
+        Word(UiKit.Paper);
+        UiKit.Ticket(root, Bottom, new Vector2(-170f, 34f), new Vector2(320f, 70f), "ULANGI", () => game.Retry());
+        UiKit.Ticket(root, Bottom, new Vector2(170f, 34f), new Vector2(320f, 70f), "MENU UTAMA", () => game.ToMenu());
+
+        RectTransform Word(Color color)
+        {
+            var text = UiKit.Text(UiKit.Screen("Word", caught), "T E R T A N G K A P", 112, color, true);
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            UiKit.Shadow(text);
+            return text.rectTransform;
+        }
     }
+
+    /// <summary>The title drops in, shakes hard, then only twitches.</summary>
+    void AnimateCaught(float age)
+    {
+        float shake = Mathf.Lerp(26f, 2.5f, Mathf.Clamp01(age * 2.2f));
+        caught.anchoredPosition = CaughtAt + Random.insideUnitCircle * shake;
+        caught.localScale = Vector3.one * Mathf.Lerp(1.5f, 1f, 1f - Mathf.Pow(1f - Mathf.Clamp01(age * 4f), 3f));
+        ghosts[0].anchoredPosition = new Vector2(-5f - Random.value * shake, 2f);
+        ghosts[1].anchoredPosition = new Vector2(5f + Random.value * shake, -2f);
+        scratches.rectTransform.anchoredPosition = Random.insideUnitCircle * 5f;
+    }
+
+    static RectTransform Plate(Transform parent, Vector2 anchor, Vector2 position, Vector2 size)
+    {
+        var rect = UiKit.Rect("Plate", parent, anchor, position, size);
+        UiKit.Image(rect, Color.white, UiKit.Sprite("plate", 48f)).pixelsPerUnitMultiplier = 2.4f;
+        return rect;
+    }
+
+    static void Icon(Transform parent, string file, Vector2 position) =>
+        UiKit.Image(UiKit.Rect("Icon", parent, TopLeft, position, Vector2.one * 23f), UiKit.Dim, UiKit.Sprite("icon_" + file));
 
     void BuildStory()
     {
@@ -201,9 +264,11 @@ public class HudUI : MonoBehaviour
         sensitivity = Row(panel, 0, "Sensitivitas", 0.3f, 6f, v => { game.Sensitivity = v; PlayerPrefs.SetFloat("sensitivity", v); });
         volume = Row(panel, 1, "Volume", 0f, 1f, v => { AudioListener.volume = v; PlayerPrefs.SetFloat("volume", v); });
         music = Row(panel, 2, "Musik", 0f, 1f, v => { game.sound.musicVolume = v; PlayerPrefs.SetFloat("music", v); });
+        flash = Row(panel, 3, "Kilat cahaya", 0f, 1f, v => JumpscareController.Flash = v);
         sensitivity.SetValueWithoutNotify(game.Sensitivity);
         volume.SetValueWithoutNotify(AudioListener.volume);
         music.SetValueWithoutNotify(game.sound.musicVolume);
+        flash.SetValueWithoutNotify(JumpscareController.Flash);
     }
 
     static Slider Row(Transform panel, int row, string label, float min, float max, System.Action<float> change)
@@ -281,7 +346,13 @@ public class HudUI : MonoBehaviour
         {
             last = state;
             foreach (var pair in screens) pair.Value.SetActive(false);
-            if (screens.TryGetValue(state, out var screen)) screen.SetActive(true);
+            changedAt = Time.unscaledTime;
+            fading = null;
+            if (screens.TryGetValue(state, out var screen))
+            {
+                screen.SetActive(true);
+                fading = screen.GetComponent<CanvasGroup>();
+            }
             settings.SetActive(false);
             help.SetActive(false);
             hud.SetActive(state == GameState.Playing || state == GameState.Puzzle);
@@ -293,6 +364,9 @@ public class HudUI : MonoBehaviour
             if (state == GameState.VoiceCode) OpenVoiceCode();
             if (state == GameState.Credits || state == GameState.Ending) WriteStory();
         }
+        float age = Application.isPlaying ? Time.unscaledTime - changedAt : 9f; // editor pictures skip the animation
+        if (fading != null) fading.alpha = Mathf.Clamp01(age / (state == GameState.Caught ? 0.12f : 0.3f));
+        if (state == GameState.Caught) AnimateCaught(age);
         if (game.Active != shown)
         {
             shown = game.Active;
@@ -308,21 +382,28 @@ public class HudUI : MonoBehaviour
         var p = game.player;
         float noise = game.shift.noiseLevel;
         bool chased = game.shift.isBeingChased;
-        night.text = "MALAM " + game.shift.currentShift + " <size=26>/ 365</size>";
-        layer.text = game.Layer.name;
-        stats.text = "TERMINAL  <color=#FFB033>" + game.Remaining + "</color>\nCAP  " + game.save.CapCount + "/12\nPITA  " + game.save.TapeCount + "/7";
+        night.text = game.shift.currentShift + "<size=24> / 365</size>";
+        layer.text = game.Layer.name.Replace(" (", "\n(");
+        stats[0].text = game.Remaining.ToString();
+        stats[1].text = game.save.CapCount + "<size=17>/12</size>";
+        stats[2].text = game.save.TapeCount + "<size=17>/7</size>";
         notice.text = game.Notice;
         for (int i = 0; i < noiseTicks.Count; i++)
         {
-            float level = (i + 1) * 5f;
+            // A sound wave that grows with the noise. Bars past the current level stay as dots.
+            float level = (i + 0.5f) * 100f / noiseTicks.Count;
+            bool lit = noise >= level;
             Color on = level > game.shift.bubuToaTriggerThreshold ? UiKit.Blood : level > 45f ? UiKit.Amber : UiKit.Paper;
-            noiseTicks[i].color = noise >= level - 2.5f ? on : new Color(0f, 0f, 0f, 0.55f);
+            float wave = 0.35f + 0.65f * Mathf.PerlinNoise(i * 0.7f, Time.time * 9f);
+            noiseTicks[i].rectTransform.sizeDelta = new Vector2(4.5f, lit ? 5f + wave * (8f + noise * 0.13f) : 3f);
+            noiseTicks[i].color = lit ? on : new Color(0.93f, 0.87f, 0.72f, 0.22f);
         }
-        stamina.rectTransform.anchorMax = new Vector2(p.Stamina, 1f);
-        stamina.color = p.Stamina < 0.3f ? UiKit.Blood : UiKit.Paper;
-        float pulse = 0.55f + 0.35f * Mathf.Sin(Time.time * 7f);
-        danger.color = chased ? new Color(0.6f, 0f, 0f, pulse) : new Color(0f, 0f, 0f, 0.3f);
+        stamina.fillAmount = p.Stamina;
+        stamina.color = p.Stamina < 0.3f ? Color.Lerp(UiKit.Blood, UiKit.Paper, Mathf.PingPong(Time.time * 3f, 0.4f)) : UiKit.Paper;
+        float pulse = 0.45f + 0.25f * Mathf.Sin(Time.time * 7f);
+        danger.color = chased ? new Color(0.45f, 0f, 0f, pulse) : new Color(0f, 0f, 0f, 0.35f);
         chaseText.SetActive(chased);
+        if (chased) chaseText.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(Time.time * 31f) * 2.5f);
 
         string text = p.Hidden != null ? "Bersembunyi. [E] Keluar" : p.Target != null ? p.Target.Prompt : "";
         if (GameInput.Touch) text = text.Replace("[Tahan E]", "Tahan:").Replace("[E] ", "");

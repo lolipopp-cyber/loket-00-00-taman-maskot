@@ -29,49 +29,60 @@ public static class Shapes
         else Object.DestroyImmediate(target);
     }
 
-    static readonly Dictionary<string, Mesh> lathes = new Dictionary<string, Mesh>();
-
-    /// <summary>Spins a profile (radius, height) around the Y axis. Both sides are visible, so horns can be hollow.</summary>
-    public static GameObject Lathe(string label, Transform parent, Vector3 position, Vector3 scale, Vector3 euler, Material mat, params Vector2[] profile)
+    /// <summary>A model from Resources/Props. Wall props have their back at local z = 0.</summary>
+    public static GameObject Prop(string label, Transform parent, Vector3 position, Quaternion rotation)
     {
-        const int Sides = 28;
-        if (!lathes.TryGetValue(label, out var mesh) || mesh == null)
-        {
-            var points = new List<Vector3>();
-            var uv = new List<Vector2>();
-            var faces = new List<int>();
-            for (int side = 0; side < 2; side++)
-            {
-                int start = points.Count;
-                for (int i = 0; i < profile.Length; i++)
-                    for (int s = 0; s <= Sides; s++)
-                    {
-                        float a = s * Mathf.PI * 2f / Sides;
-                        points.Add(new Vector3(Mathf.Cos(a) * profile[i].x, profile[i].y, Mathf.Sin(a) * profile[i].x));
-                        uv.Add(new Vector2(s / (float)Sides, i / (float)profile.Length));
-                    }
-                for (int i = 0; i < profile.Length - 1; i++)
-                    for (int s = 0; s < Sides; s++)
-                    {
-                        int a = start + i * (Sides + 1) + s, b = a + Sides + 1;
-                        faces.AddRange(side == 0 ? new[] { a, b, a + 1, a + 1, b, b + 1 } : new[] { a, a + 1, b, a + 1, b + 1, b });
-                    }
-            }
-            mesh = new Mesh { name = label };
-            mesh.SetVertices(points);
-            mesh.SetUVs(0, uv);
-            mesh.SetTriangles(faces, 0);
-            mesh.RecalculateNormals();
-            lathes[label] = mesh;
-        }
-        var go = new GameObject(label);
-        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var go = Object.Instantiate(Resources.Load<GameObject>("Props/" + label), parent, false);
+        go.name = label;
+        go.transform.localPosition = position;
+        go.transform.localRotation = rotation;
+        return go;
+    }
+
+    static readonly Mesh[] slabs = new Mesh[4];
+
+    /// <summary>A box whose sides all have an upright 0..1 texture. The variant shifts the texture, so that neighbours differ.</summary>
+    public static GameObject Slab(Transform parent, Vector3 position, Vector3 scale, Material mat, int variant = 0)
+    {
+        variant %= slabs.Length;
+        if (slabs[variant] == null) slabs[variant] = SlabMesh(variant * 0.25f);
+        var go = new GameObject("Slab");
+        go.AddComponent<MeshFilter>().sharedMesh = slabs[variant];
         go.AddComponent<MeshRenderer>().sharedMaterial = mat;
+        go.AddComponent<BoxCollider>();
         go.transform.SetParent(parent, false);
         go.transform.localPosition = position;
-        go.transform.localEulerAngles = euler;
         go.transform.localScale = scale;
         return go;
+    }
+
+    static Mesh SlabMesh(float shift)
+    {
+        var points = new List<Vector3>();
+        var normals = new List<Vector3>();
+        var uv = new List<Vector2>();
+        var faces = new List<int>();
+        foreach (var n in new[] { Vector3.forward, Vector3.back, Vector3.left, Vector3.right, Vector3.up, Vector3.down })
+        {
+            Vector3 up = n.y == 0f ? Vector3.up : Vector3.forward, right = Vector3.Cross(up, -n);
+            int start = points.Count;
+            for (int i = 0; i < 4; i++)
+            {
+                float u = i % 2, v = i / 2;
+                points.Add((n + right * (u * 2f - 1f) + up * (v * 2f - 1f)) / 2f);
+                normals.Add(n);
+                uv.Add(new Vector2(u + shift, v));
+            }
+            faces.AddRange(new[] { start, start + 2, start + 1, start + 1, start + 2, start + 3 });
+        }
+        var mesh = new Mesh { name = "Slab" };
+        mesh.SetVertices(points);
+        mesh.SetNormals(normals);
+        mesh.SetUVs(0, uv);
+        mesh.SetTriangles(faces, 0);
+        mesh.RecalculateTangents();
+        mesh.RecalculateBounds();
+        return mesh;
     }
 
     public static GameObject Part(PrimitiveType type, Transform parent, Vector3 position, Vector3 scale, Material mat, bool collider = false, Vector3 euler = default)

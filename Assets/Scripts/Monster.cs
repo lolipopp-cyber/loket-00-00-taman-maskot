@@ -4,17 +4,21 @@ using UnityEngine;
 /// <summary>Chase AI: patrol, hunt after noise or sight, and one special ability per mascot.</summary>
 public class Monster : MonoBehaviour
 {
-    const float CatchRange = 1.2f, SightRange = 13f, PatrolSpeed = 1.9f;
+    const float CatchRange = 1.2f, SightRange = 13f, PatrolSpeed = 1.9f, LimpSpeed = 1.4f;
 
     public string kind;
-    public Transform head;
-    public Transform[] limbs, neck, segments;
+    public Transform head, jaw, tail;
+    /// <summary>limbs: legs, then arms. joints holds the knee or elbow of each limb.</summary>
+    public Transform[] limbs, joints, neck, segments;
     public float neckBase;
+    /// <summary>Set for mascots with animation clips. The others are animated by code below.</summary>
+    public MascotAnimator motion;
 
     GameDirector game;
     Level level;
     float chaseSpeed, waitUntil, repathAt, abilityAt, lostTimer, seenAt = -99f, walk;
-    float headHeight;
+    float headHeight, reach, speedNow, dragAt;
+    bool hunting;
     List<Vector2Int> path = new List<Vector2Int>();
     readonly List<Vector3> trail = new List<Vector3>();
 
@@ -38,6 +42,8 @@ public class Monster : MonoBehaviour
         lostTimer = 0f;
         path.Clear();
         trail.Clear();
+        hunting = false;
+        if (motion != null) motion.Restart();
         if (level.maze.Ring != null)
         {
             int i = level.maze.Ring.IndexOf(cell);
@@ -51,7 +57,11 @@ public class Monster : MonoBehaviour
     void Update()
     {
         if (game.State != GameState.Playing && game.State != GameState.Puzzle) return;
-        if (Time.time < waitUntil) return;
+        if (Time.time < waitUntil)
+        {
+            if (motion != null) motion.Move(0f, false);
+            return;
+        }
 
         var player = game.player;
         float distance = Flat(player.transform.position - transform.position).magnitude;
@@ -61,7 +71,7 @@ public class Monster : MonoBehaviour
         if (sees && !game.shift.isBeingChased)
         {
             game.sound.PlayAt("toa", transform.position);
-            game.shift.AddNoise(100f);
+            game.shift.Detect();
         }
         if (Chasing && kind != "Ulat") UpdateLost(player, distance, sees);
 
@@ -113,6 +123,7 @@ public class Monster : MonoBehaviour
 
     void Walk(PlayerController player)
     {
+        speedNow = 0f;
         var cell = Level.CellAt(transform.position);
         var goal = Level.CellAt(player.transform.position);
         Vector3 target;
@@ -139,12 +150,13 @@ public class Monster : MonoBehaviour
         }
 
         Vector3 to = Flat(target - transform.position);
-        float speed = Chasing ? chaseSpeed : PatrolSpeed;
+        float speed = Chasing ? chaseSpeed : motion != null ? LimpSpeed : PatrolSpeed;
         if (to.magnitude > 0.05f)
         {
             transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(to), 400f * Time.deltaTime);
             transform.position += Vector3.ClampMagnitude(to.normalized * speed * Time.deltaTime, to.magnitude);
             walk += speed * Time.deltaTime;
+            speedNow = speed;
         }
         if (path.Count > 0 && Flat(Level.Center(path[0]) - transform.position).magnitude < 0.2f) path.RemoveAt(0);
         PlaceSegments();
@@ -176,21 +188,59 @@ public class Monster : MonoBehaviour
         }
     }
 
+    /// <summary>Patrol limps, a chase runs. The dragged foot can be heard.</summary>
+    void AnimateClips(float distance)
+    {
+        bool chasing = Chasing;
+        motion.Move(speedNow, chasing);
+        if (chasing && !hunting) game.sound.PlayAt("growl", transform.position);
+        hunting = chasing;
+        if (chasing || speedNow < 0.1f || distance > 14f || Time.time < dragAt) return;
+        dragAt = Time.time + 0.92f;
+        game.sound.PlayAt("drag", transform.position, 0.6f);
+    }
+
     void Animate(float distance)
     {
+        if (motion != null) { AnimateClips(distance); return; }
+        bool chasing = Chasing;
+        reach = Mathf.MoveTowards(reach, chasing ? 1f : 0f, Time.deltaTime * 2.5f);
         for (int i = 0; limbs != null && i < limbs.Length; i++)
-            limbs[i].localRotation = Quaternion.Euler(Mathf.Sin(walk * 2.6f + (i % 2) * Mathf.PI) * (Chasing ? 50f : 28f), 0f, 0f);
+        {
+            float swing = Mathf.Sin(walk * 2.6f + (i % 2) * Mathf.PI);
+            bool arm = i > 1;
+            // The arms come up towards the player during a chase.
+            float angle = arm ? Mathf.Lerp(swing * 22f, -68f + swing * 14f, reach) : swing * Mathf.Lerp(26f, 44f, reach);
+            limbs[i].localRotation = Quaternion.Euler(angle, 0f, 0f);
+            if (joints[i] == null) continue;
+            float bend = arm ? Mathf.Lerp(-14f, -30f + swing * 8f, reach) : Mathf.Max(0f, Mathf.Cos(walk * 2.6f + (i % 2) * Mathf.PI)) * Mathf.Lerp(24f, 52f, reach);
+            joints[i].localRotation = Quaternion.Euler(bend, 0f, 0f);
+        }
 
         // Bubu stretches the neck while it listens; Kucing leaps while hunting.
-        float extra = neck != null ? (Chasing ? 0.15f : 0.25f + 0.25f * Mathf.Sin(Time.time * 0.8f)) : 0f;
+        float extra = neck != null ? (chasing ? 0.15f : 0.25f + 0.25f * Mathf.Sin(Time.time * 0.8f)) : 0f;
         float y = Mathf.Lerp(head.localPosition.y, headHeight + extra, Time.deltaTime * 3f);
         head.localPosition = new Vector3(0f, y, head.localPosition.z);
-        head.localRotation = Quaternion.Euler(0f, Chasing ? Mathf.Sin(Time.time * 25f) * 4f : Mathf.Sin(Time.time) * 25f, Mathf.Sin(Time.time * 1.7f) * 7f);
-        for (int i = 0; neck != null && i < neck.Length; i++)
-            neck[i].localPosition = Vector3.up * Mathf.Lerp(neckBase, y - 0.3f, i / (neck.Length - 1f));
+        head.localRotation = Quaternion.Euler(0f, chasing ? Mathf.Sin(Time.time * 25f) * 4f : Mathf.Sin(Time.time) * 25f, Mathf.Sin(Time.time * 1.7f) * 7f);
+        StretchNeck();
+        Gape(chasing ? 7f + Mathf.Sin(Time.time * 17f) * 6f : -6f + Mathf.Sin(Time.time * 1.1f) * 4f);
+        if (tail != null) tail.localRotation = Quaternion.Euler(0f, Mathf.Sin(Time.time * (chasing ? 7f : 2f)) * 16f, 0f);
 
-        float hop = kind == "Kucing" && Chasing ? Mathf.Abs(Mathf.Sin(walk * 1.3f)) * 0.35f : 0f;
+        float hop = kind == "Kucing" && chasing ? Mathf.Abs(Mathf.Sin(walk * 1.3f)) * 0.35f : 0f;
         transform.position = new Vector3(transform.position.x, hop, transform.position.z);
+    }
+
+    /// <summary>Opens the jaw by this many degrees. Zero is the sculpted pose, which is already open.</summary>
+    public void Gape(float degrees)
+    {
+        if (jaw != null) jaw.localRotation = Quaternion.Euler(degrees, 0f, 0f);
+    }
+
+    /// <summary>Spreads the spring between the shoulders and the head.</summary>
+    public void StretchNeck()
+    {
+        for (int i = 0; neck != null && i < neck.Length; i++)
+            neck[i].localPosition = Vector3.up * Mathf.Lerp(neckBase, head.localPosition.y - 0.26f, i / (neck.Length - 1f));
     }
 
     void PlaceSegments()
@@ -212,12 +262,30 @@ public class Monster : MonoBehaviour
         }
     }
 
-    /// <summary>Jumpscare: puts the face right in front of the camera.</summary>
-    public void Pounce(Transform camera)
+    /// <summary>From the middle of the head to the front of the face.</summary>
+    public float FaceDepth => kind == "Ulat" ? 1.3f : kind == "Bubu" ? 0.40f : 0.55f;
+
+    /// <summary>Starts the attack animation.</summary>
+    public void Attack()
     {
-        transform.rotation = Quaternion.LookRotation(Flat(-camera.forward));
-        Vector3 face = camera.position + Flat(camera.forward).normalized * (kind == "Ulat" ? 2.2f : 1.25f);
-        transform.position = face - transform.rotation * head.localPosition;
-        head.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(Time.time * 40f) * 12f);
+        if (motion != null) motion.Attack();
+    }
+
+    /// <summary>Moves the whole mascot so that its head is at this point.</summary>
+    public void HoldFace(Vector3 point, Quaternion rotation)
+    {
+        transform.rotation = rotation;
+        if (motion == null)
+        {
+            head.localRotation = Quaternion.Euler(0f, 0f, 14f + Mathf.Sin(Time.time * 40f) * 12f);
+            Gape(18f + Mathf.Sin(Time.time * 47f) * 7f);
+            for (int i = 2; limbs != null && i < limbs.Length; i++)
+            {
+                limbs[i].localRotation = Quaternion.Euler(-104f + Mathf.Sin(Time.time * 38f + i) * 6f, 0f, 0f);
+                joints[i].localRotation = Quaternion.Euler(-26f, 0f, 0f);
+            }
+            StretchNeck();
+        }
+        transform.position += point - head.position;
     }
 }

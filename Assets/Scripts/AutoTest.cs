@@ -55,6 +55,7 @@ public class AutoTest : MonoBehaviour
         while (game.State != GameState.Caught) yield return null;
         yield return new WaitForSeconds(0.5f);
         yield return Shot("caught");
+        game.Retry();
         while (game.State != GameState.Playing) yield return null;
         Debug.Log("AUTOTEST catch and respawn OK");
 

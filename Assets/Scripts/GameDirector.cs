@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
-public enum GameState { Menu, Playing, Puzzle, VoiceCode, Paused, Caught, Credits, Ending }
+public enum GameState { Menu, Playing, Puzzle, VoiceCode, Paused, Jumpscare, Caught, Credits, Ending }
 
 /// <summary>Runs the shift loop: load, solve, escape, advance, endings.</summary>
 [RequireComponent(typeof(SceneBootstrap))]
@@ -27,6 +27,8 @@ public class GameDirector : MonoBehaviour
     public LayerInfo Layer => data.layers[ShiftData.LayerIndex(shift.currentShift)];
     /// <summary>The automated test ignores catches.</summary>
     public bool invincible;
+    /// <summary>Contact shadows. Too expensive for phones.</summary>
+    public ScriptableRendererFeature ambientOcclusion;
 
     int solved;
     float noticeUntil, idleTimer, nextBeep;
@@ -34,12 +36,14 @@ public class GameDirector : MonoBehaviour
     PuzzleTerminal checkpoint;
     Coroutine beeps;
     MenuStage stage;
+    JumpscareController jumpscare;
 
     public int Remaining => Mathf.Max(0, Layer.terminals - solved);
 
     void Awake()
     {
         shift = GetComponent<SceneBootstrap>();
+        jumpscare = GetComponent<JumpscareController>();
         data = ShiftData.Parse(layersJson.text);
         Sensitivity = PlayerPrefs.GetFloat("sensitivity", 2f);
         AudioListener.volume = PlayerPrefs.GetFloat("volume", 0.8f);
@@ -47,7 +51,13 @@ public class GameDirector : MonoBehaviour
         SetState(GameState.Menu);
     }
 
-    void Start() => stage = MenuStage.Build(player);
+    void Start() => OpenStage();
+
+    void OpenStage()
+    {
+        stage = MenuStage.Build(player);
+        shift.ApplyAtmosphere(MenuStage.LampColor);
+    }
 
     /// <summary>Lighter rendering for phones.</summary>
     void SetupMobile()
@@ -61,6 +71,7 @@ public class GameDirector : MonoBehaviour
             urp.msaaSampleCount = 1;
             urp.maxAdditionalLightsCount = 4;
         }
+        if (ambientOcclusion != null) ambientOcclusion.SetActive(false);
     }
 
     void SetState(GameState state)
@@ -69,7 +80,7 @@ public class GameDirector : MonoBehaviour
         // A locked cursor blocks every touch on Android (Unity bug UUM-90583).
         if (!GameInput.Touch)
         {
-            bool locked = state == GameState.Playing || state == GameState.Caught;
+            bool locked = state == GameState.Playing || state == GameState.Jumpscare;
             Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !locked;
         }
@@ -113,6 +124,7 @@ public class GameDirector : MonoBehaviour
         checkpoint = null;
         Active = null;
         level = Level.Build(this, number);
+        shift.ApplyAtmosphere(Shapes.Hex(Layer.light));
         var next = level.maze.Path(Vector2Int.zero, level.Cells[level.Cells.Count - 1])[0];
         if (level.maze.Ring != null) next = level.maze.Ring[1];
         player.Place(Vector3.up * 0.05f, Quaternion.LookRotation(Level.Center(next)).eulerAngles.y);
@@ -129,7 +141,10 @@ public class GameDirector : MonoBehaviour
         if (Notice != "" && Time.time > noticeUntil) Notice = "";
         bool active = State == GameState.Playing || State == GameState.Puzzle;
         bool hunted = active && (shift.isBeingChased || Layer.monster == "Ulat");
-        sound.SetMusic(State == GameState.Caught ? "" : hunted ? "music_chase" : active || State == GameState.Paused || State == GameState.VoiceCode ? "music_game" : "music_menu");
+        sound.SetMusic(State == GameState.Caught || State == GameState.Jumpscare ? "" : hunted ? "music_chase" : active || State == GameState.Paused || State == GameState.VoiceCode ? "music_game" : "music_menu");
+
+        if (State == GameState.Jumpscare && jumpscare.Finished) SetState(GameState.Caught);
+        if (State == GameState.Caught && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space))) Retry();
 
         if (Input.GetKeyDown(KeyCode.Escape))
         {
@@ -159,9 +174,10 @@ public class GameDirector : MonoBehaviour
     public void ToMenu()
     {
         Time.timeScale = 1f;
+        jumpscare.End();
         if (level != null) Destroy(level.gameObject);
         StopAllCoroutines();
-        stage = MenuStage.Build(player);
+        OpenStage();
         SetState(GameState.Menu);
     }
 
@@ -293,21 +309,22 @@ public class GameDirector : MonoBehaviour
 
     public void Caught()
     {
-        if (invincible || State == GameState.Caught) return;
-        StartCoroutine(CaughtRoutine());
+        if (invincible || State == GameState.Jumpscare || State == GameState.Caught) return;
+        if (State == GameState.Puzzle) ClosePuzzle();
+        if (beeps != null) StopCoroutine(beeps);
+        beeps = null;
+        Notice = "";
+        SetState(GameState.Jumpscare);
+        sound.Play("scream");
+        jumpscare.Begin(level.monster);
     }
 
-    IEnumerator CaughtRoutine()
+    /// <summary>The button on the caught screen: back to the checkpoint, or to the start of the night.</summary>
+    public void Retry()
     {
-        if (State == GameState.Puzzle) ClosePuzzle();
-        SetState(GameState.Caught);
-        sound.Play("scream");
-        for (float t = 0f; t < 1.6f; t += Time.deltaTime)
-        {
-            level.monster.Pounce(player.cam.transform);
-            yield return null;
-        }
-        if (checkpoint == null) { LoadShift(shift.currentShift); yield break; }
+        if (State != GameState.Caught) return;
+        jumpscare.End();
+        if (checkpoint == null) { LoadShift(shift.currentShift); return; }
 
         var ring = level.maze.Ring;
         int at = ring.IndexOf(checkpoint.cell);
@@ -315,6 +332,7 @@ public class GameDirector : MonoBehaviour
         player.Place(Level.Center(checkpoint.cell) + Vector3.up * 0.05f, Quaternion.LookRotation(ahead).eulerAngles.y);
         level.monster.ResetTo(ring[(at - 6 + ring.Count) % ring.Count], 3f);
         shift.noiseLevel = 0f;
+        player.flashlight.enabled = true;
         SetState(GameState.Playing);
         Message("Checkpoint dimuat. LARI!");
     }

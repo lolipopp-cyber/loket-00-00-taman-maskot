@@ -20,6 +20,7 @@ public static class ProjectSetup
         SetupPlayer();
         SetupUrp();
         SetupMaterials();
+        SetupPrefabs();
         SetupScene();
         AssetDatabase.SaveAssets();
         Debug.Log("ProjectSetup selesai");
@@ -29,7 +30,7 @@ public static class ProjectSetup
     {
         PlayerSettings.companyName = "Taman Maskot";
         PlayerSettings.productName = "LOKET 00-00 Taman Maskot";
-        PlayerSettings.bundleVersion = "1.1.1";
+        PlayerSettings.bundleVersion = "1.2.0";
         PlayerSettings.colorSpace = ColorSpace.Linear;
         PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
         PlayerSettings.runInBackground = true;
@@ -44,10 +45,36 @@ public static class ProjectSetup
         return asset;
     }
 
+    static ScriptableRendererFeature ambientOcclusion;
+
+    /// <summary>The URP class for ambient occlusion is internal, so it is created by name.</summary>
+    static ScriptableRendererFeature AddAmbientOcclusion(UniversalRendererData renderer)
+    {
+        var type = typeof(UniversalRendererData).Assembly.GetType("UnityEngine.Rendering.Universal.ScreenSpaceAmbientOcclusion", true);
+        var feature = (ScriptableRendererFeature)ScriptableObject.CreateInstance(type);
+        feature.name = "Ambient Occlusion";
+        AssetDatabase.AddObjectToAsset(feature, renderer);
+        var settings = new SerializedObject(feature);
+        settings.FindProperty("m_Settings.Intensity").floatValue = 1.7f;
+        settings.FindProperty("m_Settings.Radius").floatValue = 0.35f;
+        settings.FindProperty("m_Settings.DirectLightingStrength").floatValue = 0.45f;
+        settings.ApplyModifiedPropertiesWithoutUndo();
+        AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feature, out _, out long id);
+        var list = new SerializedObject(renderer);
+        var features = list.FindProperty("m_RendererFeatures");
+        var map = list.FindProperty("m_RendererFeatureMap");
+        features.arraySize = map.arraySize = 1;
+        features.GetArrayElementAtIndex(0).objectReferenceValue = feature;
+        map.GetArrayElementAtIndex(0).longValue = id;
+        list.ApplyModifiedPropertiesWithoutUndo();
+        return feature;
+    }
+
     static void SetupUrp()
     {
         var renderer = Replace(ScriptableObject.CreateInstance<UniversalRendererData>(), "Assets/Settings/Renderer.asset");
         renderer.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>(UrpData + "PostProcessData.asset");
+        ambientOcclusion = AddAmbientOcclusion(renderer);
         EditorUtility.SetDirty(renderer);
 
         var urp = Replace(UniversalRenderPipelineAsset.Create(renderer), "Assets/Settings/URP.asset");
@@ -70,34 +97,169 @@ public static class ProjectSetup
         QualitySettings.SetQualityLevel(level, false);
     }
 
+    const string World = "Assets/Textures/World/";
+    static readonly string[] Mascots = { "Bubu", "Kucing", "Ulat", "UlatSegment", "Dino", "Raja" };
+
     static void SetupMaterials()
     {
-        SaveMaterial("Lit", null);
-        SaveMaterial("Wall", "Assets/Textures/wall.png");
-        SaveMaterial("Rubber", "Assets/Textures/rubber.png");
-        SaveMaterial("Floor", "Assets/Textures/floor.png");
-        var glow = SaveMaterial("Emissive", null);
-        glow.EnableKeyword("_EMISSION");
-        glow.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
-        glow.SetColor("_EmissionColor", Color.white);
-        EditorUtility.SetDirty(glow);
+        SaveMaterial("Lit");
+        foreach (var label in new[] { "Wall", "Floor", "Ceiling", "Rust", "Paint", "Wood" })
+            Pbr(SaveMaterial(label), World + label.ToLowerInvariant(), 1f);
+        var red = SaveMaterial("PaintRed");
+        Pbr(red, World + "paint", 1f);
+        red.SetColor("_BaseColor", new Color(0.42f, 0.09f, 0.07f));
+        Saved("Paint").SetColor("_BaseColor", new Color(0.36f, 0.45f, 0.41f));
+        Flat(SaveMaterial("Dark"), new Color(0.022f, 0.021f, 0.02f), 0.45f);
+        Flat(SaveMaterial("Paper"), new Color(0.40f, 0.36f, 0.27f), 0.08f);
+
+        var glass = SaveMaterial("Glass");
+        glass.SetTexture("_BaseMap", Load<Texture2D>(World + "glass.png"));
+        glass.SetFloat("_Smoothness", 0.9f);
+        glass.SetFloat("_Surface", 1f);
+        glass.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+        glass.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+        glass.SetFloat("_ZWrite", 0f);
+        glass.SetFloat("_Cull", 0f);
+        glass.SetOverrideTag("RenderType", "Transparent");
+        glass.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        glass.renderQueue = (int)RenderQueue.Transparent;
+
+        var poster = SaveMaterial("Poster");
+        poster.SetTexture("_BaseMap", Load<Texture2D>(World + "posters.png"));
+        poster.SetFloat("_AlphaClip", 1f);
+        poster.SetFloat("_Cutoff", 0.5f);
+        poster.EnableKeyword("_ALPHATEST_ON");
+        poster.renderQueue = (int)RenderQueue.AlphaTest;
+
+        Glow(SaveMaterial("Emissive"), null);
+        foreach (var kind in Mascots)
+        {
+            string path = "Assets/Models/Textures/" + ModelName(kind);
+            var skin = SaveMaterial("Mascot" + kind);
+            Pbr(skin, path, 1f);
+            Glow(skin, Load<Texture2D>(path + "_glow.png"));
+            skin.SetColor("_EmissionColor", Color.white * 3f);
+        }
+        AssetDatabase.SaveAssets();
     }
 
-    static Material SaveMaterial(string label, string texture)
+    static string ModelName(string kind) => kind == "Bubu" ? "MascotEnemy" : "Mascot" + kind;
+
+    static T Load<T>(string path) where T : Object
     {
-        var mat = Replace(new Material(Shader.Find("Universal Render Pipeline/Lit")), "Assets/Resources/Materials/" + label + ".mat");
-        if (texture != null) mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(texture));
-        return mat;
+        var asset = AssetDatabase.LoadAssetAtPath<T>(path);
+        if (asset == null) throw new FileNotFoundException(path);
+        return asset;
+    }
+
+    static Material Saved(string label) => Load<Material>("Assets/Resources/Materials/" + label + ".mat");
+
+    static Material SaveMaterial(string label) =>
+        Replace(new Material(Shader.Find("Universal Render Pipeline/Lit")), "Assets/Resources/Materials/" + label + ".mat");
+
+    static void Flat(Material mat, Color color, float smoothness)
+    {
+        mat.SetColor("_BaseColor", color);
+        mat.SetFloat("_Smoothness", smoothness);
+    }
+
+    static void Pbr(Material mat, string path, float bump)
+    {
+        mat.SetTexture("_BaseMap", Load<Texture2D>(path + "_albedo.png"));
+        mat.SetTexture("_BumpMap", Load<Texture2D>(path + "_normal.png"));
+        mat.SetFloat("_BumpScale", bump);
+        mat.SetTexture("_MetallicGlossMap", Load<Texture2D>(path + "_mask.png"));
+        mat.SetFloat("_Smoothness", 1f); // scales the smoothness in the mask
+        mat.EnableKeyword("_NORMALMAP");
+        mat.EnableKeyword("_METALLICSPECGLOSSMAP");
+    }
+
+    static void Glow(Material mat, Texture2D map)
+    {
+        mat.EnableKeyword("_EMISSION");
+        mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+        mat.SetTexture("_EmissionMap", map);
+        mat.SetColor("_EmissionColor", Color.white);
+        EditorUtility.SetDirty(mat);
+    }
+
+    /// <summary>Turns the models into prefabs with the final materials, so that the game can load them by name.</summary>
+    static void SetupPrefabs()
+    {
+        foreach (var folder in new[] { "Assets/Resources/Props", "Assets/Resources/Mascots" }) Directory.CreateDirectory(folder);
+        foreach (Transform source in Load<GameObject>("Assets/Models/Props.fbx").transform)
+        {
+            var root = new GameObject(source.name);
+            var model = Object.Instantiate(source.gameObject, root.transform, false);
+            model.transform.localPosition = Vector3.zero;
+            var renderer = model.GetComponent<Renderer>();
+            renderer.sharedMaterials = renderer.sharedMaterials.Select(m => Saved(m.name)).ToArray();
+            SavePrefab(root, "Props/" + source.name);
+        }
+        for (int i = 0; i < 4; i++)
+        {
+            var root = new GameObject("Poster" + i);
+            var sheet = new GameObject("Sheet");
+            sheet.transform.SetParent(root.transform, false);
+            sheet.AddComponent<MeshFilter>().sharedMesh = Replace(PosterMesh(i % 2 * 0.5f, 0.5f - i / 2 * 0.5f), "Assets/Models/Poster" + i + ".asset");
+            sheet.AddComponent<MeshRenderer>().sharedMaterial = Saved("Poster");
+            SavePrefab(root, "Props/Poster" + i);
+        }
+        foreach (var kind in Mascots)
+        {
+            var model = Object.Instantiate(Load<GameObject>("Assets/Models/" + ModelName(kind) + ".fbx"));
+            foreach (var skin in model.GetComponentsInChildren<SkinnedMeshRenderer>()) skin.sharedMaterials = new[] { Saved("Mascot" + kind) };
+            foreach (var old in model.GetComponentsInChildren<Animator>()) Object.DestroyImmediate(old);
+            if (kind == "Bubu")
+            {
+                var animator = model.AddComponent<Animator>();
+                animator.runtimeAnimatorController = MascotAnimationSetup.Build();
+                animator.applyRootMotion = false; // the AI moves the mascot
+                animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            }
+            if (model.GetComponentInChildren<SkinnedMeshRenderer>() == null) throw new System.InvalidOperationException(kind + " has no rig");
+            SavePrefab(model, "Mascots/" + kind);
+        }
+    }
+
+    static void SavePrefab(GameObject root, string label)
+    {
+        PrefabUtility.SaveAsPrefabAsset(root, "Assets/Resources/" + label + ".prefab");
+        Object.DestroyImmediate(root);
+    }
+
+    static Mesh PosterMesh(float u, float v)
+    {
+        const float w = 0.31f, h = 0.44f;
+        var mesh = new Mesh
+        {
+            vertices = new[] { new Vector3(w, -h), new Vector3(-w, -h), new Vector3(w, h), new Vector3(-w, h) },
+            uv = new[] { new Vector2(u, v), new Vector2(u + 0.5f, v), new Vector2(u, v + 0.5f), new Vector2(u + 0.5f, v + 0.5f) },
+            triangles = new[] { 0, 2, 1, 1, 2, 3 }
+        };
+        mesh.RecalculateNormals();
+        mesh.RecalculateTangents();
+        return mesh;
     }
 
     static VolumeProfile CreateProfile()
     {
         var profile = Replace(ScriptableObject.CreateInstance<VolumeProfile>(), "Assets/Settings/Horror.asset");
         var bloom = Add<Bloom>(profile);
-        bloom.intensity.Override(0.6f);
-        bloom.threshold.Override(1f);
-        Add<Vignette>(profile).intensity.Override(0.38f);
-        Add<FilmGrain>(profile).intensity.Override(0.45f);
+        bloom.intensity.Override(0.28f);
+        bloom.threshold.Override(1.25f);
+        bloom.scatter.Override(0.6f);
+        var vignette = Add<Vignette>(profile);
+        vignette.intensity.Override(0.36f);
+        vignette.smoothness.Override(0.55f);
+        var grade = Add<ColorAdjustments>(profile);
+        grade.postExposure.Override(0.75f);
+        grade.contrast.Override(14f);
+        grade.saturation.Override(-20f);
+        grade.colorFilter.Override(new Color(0.90f, 0.97f, 1f));
+        Add<WhiteBalance>(profile).temperature.Override(-10f);
+        Add<ChromaticAberration>(profile).intensity.Override(0.10f);
+        Add<FilmGrain>(profile).intensity.Override(0.35f);
         Add<Tonemapping>(profile).mode.Override(TonemappingMode.ACES);
         EditorUtility.SetDirty(profile);
         return profile;
@@ -114,16 +276,11 @@ public static class ProjectSetup
     static void SetupScene()
     {
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-        RenderSettings.ambientMode = AmbientMode.Flat;
-        RenderSettings.ambientLight = new Color(0.11f, 0.115f, 0.135f);
         RenderSettings.skybox = null;
-        RenderSettings.fog = true;
-        RenderSettings.fogMode = FogMode.ExponentialSquared;
-        RenderSettings.fogDensity = 0.045f;
-        RenderSettings.fogColor = new Color(0.015f, 0.018f, 0.022f);
 
         var root = new GameObject("Game");
         var bootstrap = root.AddComponent<SceneBootstrap>();
+        bootstrap.ApplyAtmosphere(MenuStage.LampColor);
         var sound = root.AddComponent<AudioBank>();
         sound.clips = AssetDatabase.FindAssets("t:AudioClip", new[] { "Assets/Audio" })
             .Select(g => AssetDatabase.LoadAssetAtPath<AudioClip>(AssetDatabase.GUIDToAssetPath(g))).ToArray();
@@ -140,7 +297,7 @@ public static class ProjectSetup
         camObject.transform.localPosition = Vector3.up * 1.65f;
         player.cam = camObject.AddComponent<Camera>();
         player.cam.nearClipPlane = 0.05f;
-        player.cam.farClipPlane = 80f;
+        player.cam.farClipPlane = 45f;
         player.cam.fieldOfView = 70f;
         player.cam.clearFlags = CameraClearFlags.SolidColor;
         player.cam.backgroundColor = RenderSettings.fogColor;
@@ -152,10 +309,10 @@ public static class ProjectSetup
         torch.transform.localPosition = new Vector3(0.2f, -0.2f, 0f);
         player.flashlight = torch.AddComponent<Light>();
         player.flashlight.type = LightType.Spot;
-        player.flashlight.spotAngle = 58f;
-        player.flashlight.innerSpotAngle = 22f;
-        player.flashlight.range = 20f;
-        player.flashlight.intensity = 45f;
+        player.flashlight.spotAngle = 64f;
+        player.flashlight.innerSpotAngle = 14f;
+        player.flashlight.range = 18f;
+        player.flashlight.intensity = 34f;
         player.flashlight.color = new Color(1f, 0.95f, 0.84f);
         player.flashlight.shadows = LightShadows.Soft;
 
@@ -163,7 +320,9 @@ public static class ProjectSetup
         game.layersJson = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/layers.json");
         game.sound = sound;
         game.player = player;
+        game.ambientOcclusion = ambientOcclusion;
         player.game = game;
+        root.AddComponent<JumpscareController>().game = game;
         var noise = root.AddComponent<NoiseSystem>();
         noise.game = game;
         noise.shift = bootstrap;

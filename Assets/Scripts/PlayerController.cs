@@ -78,6 +78,26 @@ public class PlayerController : MonoBehaviour
         FindTarget();
     }
 
+    /// <summary>Dims the torch when something is close, so that faces and walls never turn white.</summary>
+    public void AdaptTorch(float blend)
+    {
+        const float Far = 130f, Close = 6f;
+        Transform eye = cam.transform;
+        float distance = Physics.Raycast(eye.position, eye.forward, out var hit, 8f, ~0, QueryTriggerInteraction.Ignore) ? hit.distance : 8f;
+        if (game.level != null && game.level.monster != null)
+        {
+            Vector3 to = game.level.monster.head.position - eye.position;
+            if (Vector3.Angle(eye.forward, to) < 35f) distance = Mathf.Min(distance, to.magnitude);
+        }
+        float t = Mathf.InverseLerp(0.8f, 8f, distance);
+        flashlight.intensity = Mathf.Lerp(flashlight.intensity, Mathf.Lerp(Close, Far, t * t), blend);
+    }
+
+    void LateUpdate()
+    {
+        if (game.State == GameState.Playing || game.State == GameState.Puzzle) AdaptTorch(Time.deltaTime * 8f);
+    }
+
     void Look()
     {
         if (botVelocity.HasValue) return;

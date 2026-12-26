@@ -1,14 +1,27 @@
-# LOKET 00:00 — Taman Maskot v1.1.1
+# LOKET 00:00 — Taman Maskot v1.2.0
 
 Horror first-person dengan teka-teki absurd dan kejar-kejaran. Terminal bus yang tidak ada di peta mengunci kamu dalam 365 shift malam. Setiap 00:00, jam berdetak mundur ke -00:01, dan para maskot mulai berpatroli.
 
 > Build ini lolos kompilasi, tetapi belum diuji dengan dimainkan. Laporkan bug lewat tab Issues.
 
+## Yang baru di v1.2.0
+
+- **Peringatan:** jumpscare memakai kilatan cahaya cepat dan suara keras. Kalau kamu sensitif terhadap kilatan, geser **Kilat cahaya** ke kiri di Pengaturan sebelum bermain.
+- Bubu-TOA versi baru: wajah terkelupas, mulut robek, dan empat animasi (berkedut, pincang, berlari, menerjang).
+- Jumpscare jarak dekat saat tertangkap, lalu layar TERTANGKAP dengan tombol ULANGI dan MENU UTAMA.
+- Menu utama: Bubu berpindah tempat setiap kali lampu mati, dan kadang menyerang.
+- Suara dan tiga musik latar dibuat ulang: jeritan, napas, tawa, tulang patah, bisikan, dan paduan suara sumbang.
+- Kelima maskot dipahat ulang dengan detail tinggi. Rahang, siku, lutut, dan ekornya bergerak.
+- Lorong baru: tembok retak, keramik kotor, loket rusak, bangku, pipa, kabel, poster sobek, dan puing.
+- Cahaya baru: kabut gelap, warna dingin, dan senter yang meredup saat ada benda dekat.
+- Panel Malam, Suara, dan Napas baru, tombol sentuh baru, dan layar TERTANGKAP baru.
+- Ikon aplikasi baru.
+- Grafisnya lebih berat daripada v1.1.1. Jika HP kamu patah-patah, laporkan lewat tab Issues.
+
 ## Perbaikan di v1.1.1
 
 - Android: SHIFT BARU, SPEEDRUN, dan LANJUTKAN tidak memulai permainan. Unity membuang komponen yang dibutuhkan game dari APK.
 - Jika terjadi error, pesannya sekarang tampil di kiri bawah layar.
-- File Windows sama dengan v1.1.0, karena masalah ini hanya ada di Android.
 
 ## Yang baru di v1.1.0
 

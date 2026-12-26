@@ -22,6 +22,7 @@ public class Level : MonoBehaviour
     GameDirector game;
     LayerInfo info;
     System.Random rng;
+    System.Random decor; // separate, so that decoration never changes a puzzle or a route
     Material wallMat;
     int layerIndex;
     float nextChange;
@@ -43,13 +44,14 @@ public class Level : MonoBehaviour
     void Construct(int seed, int shift)
     {
         rng = new System.Random(seed);
+        decor = new System.Random(seed ^ 0x5EED);
         bool ring = info.puzzle == "lever";
         maze = ring ? Maze.GenerateRing(info.size) : Maze.Generate(info.size, seed);
         var distances = maze.Distances(Vector2Int.zero);
         Cells = new List<Vector2Int>(distances.Keys);
         Cells.Sort((a, b) => distances[a].CompareTo(distances[b]));
 
-        wallMat = Shapes.Mat(Shapes.Hex(info.wall), 0.25f, 0f, "Wall");
+        wallMat = Shapes.Mat(Color.Lerp(Shapes.Hex(info.wall), Color.white, 0.4f), 1f, 0f, "Wall");
         BuildRooms();
 
         reserved.Add(Vector2Int.zero);
@@ -57,6 +59,7 @@ public class Level : MonoBehaviour
         else PlaceMazeObjects(seed);
         PlacePickups(shift);
         if (!ring) for (int i = 0; i < info.size; i++) AddLocker();
+        Decorate();
 
         var start = ring ? maze.Ring[maze.Ring.Count - 5] : Cells[Cells.Count * 2 / 3];
         monster = MonsterFactory.Build(info.monster, transform);
@@ -66,26 +69,77 @@ public class Level : MonoBehaviour
 
     void BuildRooms()
     {
-        var floor = Shapes.Mat(new Color(0.42f, 0.42f, 0.4f), 0.55f, 0f, "Floor");
-        var ceiling = Shapes.Mat(new Color(0.3f, 0.3f, 0.3f), 0.1f, 0f, "Wall");
-        var puddle = Shapes.Mat(new Color(0.05f, 0.06f, 0.07f), 0.97f);
-        var pipe = Shapes.Mat(new Color(0.35f, 0.22f, 0.15f), 0.5f);
+        var floor = Shapes.Mat(Color.white, 1f, 0f, "Floor");
+        var ceiling = Shapes.Mat(new Color(0.8f, 0.8f, 0.8f), 1f, 0f, "Ceiling");
         foreach (var c in Cells)
         {
             Vector3 p = Center(c);
-            Shapes.Part(PrimitiveType.Cube, transform, p + Vector3.down * 0.1f, new Vector3(CellSize, 0.2f, CellSize), floor, true);
-            Shapes.Part(PrimitiveType.Cube, transform, p + Vector3.up * (Height + 0.1f), new Vector3(CellSize, 0.2f, CellSize), ceiling, true);
+            var ground = Shapes.Slab(transform, p + Vector3.down * 0.1f, new Vector3(CellSize, 0.2f, CellSize), floor);
+            ground.transform.localRotation = Quaternion.Euler(0f, 90f * decor.Next(4), 0f);
+            var roof = Shapes.Slab(transform, p + Vector3.up * (Height + 0.1f), new Vector3(CellSize, 0.2f, CellSize), ceiling);
+            roof.transform.localRotation = Quaternion.Euler(0f, 90f * decor.Next(4), 0f);
             foreach (var d in Maze.Dirs) if (maze.HasWall(c, d)) AddWall(c, d);
-
-            if (rng.NextDouble() < 0.22)
-                Shapes.Part(PrimitiveType.Cylinder, transform, p + new Vector3(Offset(), 0.003f, Offset()), new Vector3(1.6f, 0.002f, 1.1f), puddle);
-            if (rng.NextDouble() < 0.4)
-                Shapes.Part(PrimitiveType.Cylinder, transform, p + new Vector3(1.5f, Height - 0.2f, 0f), new Vector3(0.14f, CellSize / 2f, 0.14f), pipe, false, new Vector3(90f, 0f, 0f));
             if (rng.NextDouble() < 0.38) AddLamp(p);
         }
     }
 
-    float Offset() => (float)rng.NextDouble() * 2f - 1f;
+    /// <summary>Fills the corridors with booths, benches, pipes, cables, posters and rubble.</summary>
+    void Decorate()
+    {
+        var poster = Shapes.Mat(new Color(0.8f, 0.8f, 0.8f), 0.15f, 0f, "Poster");
+        foreach (var c in Cells)
+        {
+            Vector3 p = Center(c);
+            bool free = !reserved.Contains(c), furnished = !free;
+            foreach (var d in Maze.Dirs)
+            {
+                if (!maze.HasWall(c, d) || !walls.TryGetValue(Key(c, d), out var wall)) continue;
+                // Things on the wall belong to it, because some walls disappear during a shift.
+                Vector3 face = p + Dir3(d) * (CellSize / 2f - 0.125f);
+                var turn = Quaternion.LookRotation(-Dir3(d));
+                if (!furnished && decor.NextDouble() < 0.24)
+                {
+                    furnished = true;
+                    double pick = decor.NextDouble();
+                    if (pick < 0.38) Furniture("Booth", face, turn, new Vector3(2f, 2.5f, 0.8f), c);
+                    else if (pick < 0.76) Furniture("Bench", face, turn, new Vector3(1.9f, 0.9f, 0.6f), c);
+                    else Hang("Shutter", wall, face, turn);
+                    if (pick < 0.76) continue;
+                }
+                else if (free && decor.NextDouble() < 0.42)
+                {
+                    int count = 1 + decor.Next(2);
+                    for (int i = 0; i < count; i++)
+                        Poster(poster, wall, face + turn * new Vector3((count == 1 ? 0f : i * 1.5f - 0.75f) + Offset(decor) * 0.35f, 1.62f + Offset(decor) * 0.16f, 0.008f), turn);
+                }
+                else if (free && decor.NextDouble() < 0.10) Hang("Clock", wall, face, turn);
+                if (free && decor.NextDouble() < 0.34) Hang("Pipes", wall, face, turn);
+            }
+            if (decor.NextDouble() < 0.24) Shapes.Prop("Cables", transform, p, Quaternion.Euler(0f, 90f * decor.Next(4), 0f));
+            if (decor.NextDouble() < 0.36) Shapes.Prop("Debris", transform, p + new Vector3(Offset(decor), 0f, Offset(decor)), Quaternion.Euler(0f, decor.Next(360), 0f));
+            if (free && decor.NextDouble() < 0.07) Shapes.Prop("Chair", transform, p + new Vector3(Offset(decor), 0f, Offset(decor)), Quaternion.Euler(0f, decor.Next(360), 0f));
+        }
+    }
+
+    void Furniture(string label, Vector3 position, Quaternion rotation, Vector3 size, Vector2Int cell)
+    {
+        var box = Shapes.Prop(label, transform, position, rotation).AddComponent<BoxCollider>();
+        box.size = size;
+        box.center = new Vector3(0f, size.y / 2f, size.z / 2f);
+        reserved.Add(cell); // keeps the wall behind it in place
+    }
+
+    static void Hang(string label, GameObject wall, Vector3 position, Quaternion rotation) =>
+        Shapes.Prop(label, wall.transform.parent, position, rotation).transform.SetParent(wall.transform, true);
+
+    void Poster(Material mat, GameObject wall, Vector3 position, Quaternion rotation)
+    {
+        var go = Shapes.Prop("Poster" + decor.Next(4), wall.transform.parent, position, rotation * Quaternion.Euler(0f, 0f, Offset(decor) * 6f));
+        go.GetComponentInChildren<Renderer>().sharedMaterial = mat;
+        go.transform.SetParent(wall.transform, true);
+    }
+
+    static float Offset(System.Random random) => (float)random.NextDouble() * 2f - 1f;
 
     static (Vector2Int, Vector2Int) Key(Vector2Int c, Vector2Int d) =>
         d == Vector2Int.left || d == Vector2Int.down ? (c + d, -d) : (c, d);
@@ -95,20 +149,26 @@ public class Level : MonoBehaviour
         var key = Key(c, d);
         if (walls.ContainsKey(key)) return;
         var scale = d.x != 0 ? new Vector3(0.25f, Height, CellSize + 0.25f) : new Vector3(CellSize + 0.25f, Height, 0.25f);
-        walls[key] = Shapes.Part(PrimitiveType.Cube, transform, Center(c) + Dir3(d) * CellSize / 2f + Vector3.up * Height / 2f, scale, wallMat, true);
+        // An unscaled parent, so that posters and pipes can hang on it.
+        var wall = new GameObject("Wall");
+        wall.transform.SetParent(transform, false);
+        wall.transform.localPosition = Center(c) + Dir3(d) * CellSize / 2f;
+        Shapes.Slab(wall.transform, Vector3.up * Height / 2f, scale, wallMat, decor.Next(4));
+        walls[key] = wall;
     }
 
     void AddLamp(Vector3 p)
     {
         Color color = Shapes.Hex(info.light);
-        var tube = Shapes.Part(PrimitiveType.Cube, transform, p + Vector3.up * (Height - 0.05f), new Vector3(1.2f, 0.06f, 0.15f), Shapes.Mat(color, 0.5f, 3f));
+        Shapes.Prop("Lamp", transform, p + Vector3.up * Height, Quaternion.identity);
+        var tube = Shapes.Part(PrimitiveType.Cylinder, transform, p + Vector3.up * (Height - 0.105f), new Vector3(0.05f, 0.62f, 0.05f), Shapes.Mat(color, 0.5f, 2.4f), false, new Vector3(0f, 0f, 90f));
         var light = new GameObject("Lamp").AddComponent<Light>();
         light.transform.SetParent(transform, false);
         light.transform.position = p + Vector3.up * (Height - 0.35f);
         light.type = LightType.Point;
         light.color = color;
         light.range = 7f;
-        light.intensity = 3.5f;
+        light.intensity = 6f;
         lamps.Add((light, tube.GetComponent<Renderer>(), light.intensity, rng.NextDouble() < 0.4));
     }
 
@@ -165,22 +225,27 @@ public class Level : MonoBehaviour
         var t = Stand<PuzzleTerminal>("Terminal", c);
         t.puzzle = Puzzle.Create(info.puzzle, seed, game.data);
         t.corrupt = corrupt;
-        var metal = Shapes.Mat(new Color(0.28f, 0.3f, 0.3f), 0.6f);
-        Shapes.Part(PrimitiveType.Cube, t.transform, new Vector3(0f, 0.55f, 0f), new Vector3(0.9f, 1.1f, 0.5f), metal, true);
-        Shapes.Part(PrimitiveType.Cube, t.transform, new Vector3(0f, 1.4f, -0.05f), new Vector3(0.75f, 0.6f, 0.4f), metal, true);
-        t.screen = Shapes.Part(PrimitiveType.Cube, t.transform, new Vector3(0f, 1.42f, 0.16f), new Vector3(0.62f, 0.45f, 0.03f), metal).GetComponent<Renderer>();
-        Shapes.Part(PrimitiveType.Cube, t.transform, new Vector3(0f, 1.08f, 0.24f), new Vector3(0.65f, 0.05f, 0.25f), Shapes.Mat(Color.black, 0.4f));
+        Shapes.Prop("Terminal", t.transform, Vector3.zero, Quaternion.identity);
+        Solid(t.gameObject, new Vector3(0.95f, 1.8f, 0.6f), 0f);
+        t.screen = Shapes.Part(PrimitiveType.Cube, t.transform, new Vector3(0f, 1.43f, 0.165f), new Vector3(0.64f, 0.50f, 0.02f), Shapes.Mat(Color.black, 0.8f)).GetComponent<Renderer>();
         t.SetScreen(corrupt ? Color.red : new Color(1f, 0.65f, 0.1f));
         terminals.Add(t);
+    }
+
+    static void Solid(GameObject item, Vector3 size, float z)
+    {
+        var box = item.AddComponent<BoxCollider>();
+        box.size = size;
+        box.center = new Vector3(0f, size.y / 2f, z);
     }
 
     void AddExit(Vector2Int c)
     {
         exit = Stand<ExitDoor>("Exit", c);
         exit.director = game;
-        Shapes.Part(PrimitiveType.Cube, exit.transform, new Vector3(0f, 1.15f, -0.25f), new Vector3(1.5f, 2.3f, 0.2f), Shapes.Mat(new Color(0.35f, 0.08f, 0.06f), 0.5f), true);
-        Shapes.Part(PrimitiveType.Sphere, exit.transform, new Vector3(0.55f, 1.05f, -0.1f), Vector3.one * 0.12f, Shapes.Mat(new Color(0.7f, 0.6f, 0.3f), 0.9f));
-        exit.lamp = Shapes.Part(PrimitiveType.Cube, exit.transform, new Vector3(0f, 2.5f, -0.2f), new Vector3(0.9f, 0.25f, 0.1f), Shapes.Mat(Color.red, 0.5f, 3f)).GetComponent<Renderer>();
+        Shapes.Prop("Door", exit.transform, Vector3.zero, Quaternion.identity);
+        Solid(exit.gameObject, new Vector3(1.6f, 2.4f, 0.3f), -0.22f);
+        exit.lamp = Shapes.Part(PrimitiveType.Cube, exit.transform, new Vector3(0f, 2.53f, -0.125f), new Vector3(0.84f, 0.19f, 0.03f), Shapes.Mat(Color.red, 0.5f, 2f)).GetComponent<Renderer>();
     }
 
     void PlacePickups(int shift)
@@ -220,14 +285,8 @@ public class Level : MonoBehaviour
     {
         var c = TakeCell(1, Cells.Count);
         var locker = Stand<HideLocker>("Locker", c);
-        var steel = Shapes.Mat(new Color(0.2f, 0.32f, 0.34f), 0.6f);
         // Open front: the player looks out between the slats.
-        Shapes.Part(PrimitiveType.Cube, locker.transform, new Vector3(0f, 1.05f, -0.32f), new Vector3(0.95f, 2.1f, 0.05f), steel);
-        Shapes.Part(PrimitiveType.Cube, locker.transform, new Vector3(0f, 2.1f, 0f), new Vector3(0.95f, 0.05f, 0.7f), steel);
-        for (int s = -1; s <= 1; s += 2)
-            Shapes.Part(PrimitiveType.Cube, locker.transform, new Vector3(s * 0.46f, 1.05f, 0f), new Vector3(0.05f, 2.1f, 0.7f), steel);
-        for (int i = 0; i < 9; i++)
-            if (i != 6) Shapes.Part(PrimitiveType.Cube, locker.transform, new Vector3(0f, 0.2f + i * 0.23f, 0.34f), new Vector3(0.9f, 0.16f, 0.03f), steel);
+        Shapes.Prop("Locker", locker.transform, Vector3.zero, Quaternion.identity);
         var box = locker.gameObject.AddComponent<BoxCollider>();
         box.center = new Vector3(0f, 1.05f, 0f);
         box.size = new Vector3(0.95f, 2.1f, 0.7f);

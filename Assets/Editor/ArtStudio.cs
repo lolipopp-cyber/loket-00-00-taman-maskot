@@ -24,8 +24,8 @@ public static class ArtStudio
 
         var bubu = MonsterFactory.Build("Bubu", null);
         bubu.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
-        bubu.head.localRotation = Quaternion.Euler(4f, 9f, 11f);
-        for (int i = 0; i < bubu.neck.Length; i++) bubu.neck[i].localPosition = Vector3.up * Mathf.Lerp(bubu.neckBase, 1.75f, i / 6f);
+        bubu.motion.Pose(MascotAnimator.Idle, 0.98f);
+        bubu.transform.position = new Vector3(-bubu.head.position.x, 2.02f - bubu.head.position.y, -bubu.head.position.z);
         Lamp(new Vector3(-0.3f, 1.1f, -1.5f), new Color(1f, 0.85f, 0.62f), 4.5f);
         Lamp(new Vector3(1.6f, 2.6f, 0.6f), new Color(1f, 0.12f, 0.06f), 26f);
         Lamp(new Vector3(-1.7f, 2.9f, 0.7f), new Color(0.3f, 0.5f, 1f), 10f);
@@ -45,8 +45,44 @@ public static class ArtStudio
     public static void RunAll()
     {
         ProjectSetup.Run();
+        CheckAnimator();
         RenderIcon();
         RenderPreviews();
+        RenderMascots();
+    }
+
+    /// <summary>Steps through every transition of MascotAnimator.controller. Any wrong state stops the build.</summary>
+    public static void CheckAnimator()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        var motion = MonsterFactory.Build("Bubu", null).motion;
+        motion.Restart();
+        void Expect(string state, float seconds)
+        {
+            for (float t = 0f; t < seconds; t += 0.02f) motion.Advance(0.02f);
+            if (!motion.Is(state)) throw new Exception("Animator is not in " + state);
+            Debug.Log("CheckAnimator " + state + " OK");
+        }
+        Expect(MascotAnimator.Idle, 0.5f);
+        motion.Move(1.4f, false);
+        Expect(MascotAnimator.Walk, 0.6f);
+        motion.Move(4.2f, true);
+        Expect(MascotAnimator.Run, 0.6f);
+        motion.Move(1.4f, false);
+        Expect(MascotAnimator.Walk, 0.8f);
+        motion.Move(0f, false);
+        Expect(MascotAnimator.Idle, 0.8f);
+        motion.Move(4.2f, true);
+        Expect(MascotAnimator.Run, 0.6f);
+        // The attack must start at once, also in the middle of another transition.
+        motion.Move(1.4f, false);
+        motion.Advance(0.1f);
+        motion.Attack();
+        motion.Advance(0.02f);
+        if (!motion.GoingTo(MascotAnimator.Jumpscare)) throw new Exception("The jumpscare waits");
+        Expect(MascotAnimator.Jumpscare, 0.1f);
+        motion.Restart();
+        Expect(MascotAnimator.Idle, 0.1f);
     }
 
     static void Lamp(Vector3 position, Color color, float power)
@@ -107,6 +143,7 @@ public static class ArtStudio
         var next = game.level.maze.Path(Vector2Int.zero, game.level.Cells[game.level.Cells.Count - 1])[0];
         game.level.monster.transform.position = Level.Center(next) * 0.8f;
         game.level.monster.transform.rotation = Quaternion.LookRotation(-Level.Center(next));
+        game.level.monster.motion.Pose(MascotAnimator.Run, 0.2f);
         Shot(ui, game, "chase");
         game.shift.isBeingChased = false;
         foreach (var kind in new[] { "clock", "mirror", "riddle", "radio" })
@@ -121,10 +158,65 @@ public static class ArtStudio
         foreach (var state in new[] { GameState.Paused, GameState.Caught, GameState.Credits })
         {
             Set(game, "State", state);
+            if (state == GameState.Caught)
+            {
+                // Every moment of the attack, then the screen that follows it
+                var monster = game.level.monster;
+                var jumpscare = game.GetComponent<JumpscareController>();
+                monster.motion.Restart();
+                monster.transform.position = game.player.transform.position + game.player.transform.forward * 1.2f + Vector3.down * 0.05f;
+                Set(game, "State", GameState.Jumpscare);
+                jumpscare.Begin(monster);
+                float at = 0f;
+                for (int i = 1; i <= 36; i++)
+                {
+                    at = i / 30f;
+                    monster.motion.Advance(1f / 30f);
+                    jumpscare.Apply(at);
+                    if (i == 3 || i == 6 || i == 13 || i == 25) Shot(ui, game, "jumpscare_" + i);
+                }
+                float distance = Vector3.Distance(game.player.cam.transform.position, monster.head.position) - monster.FaceDepth;
+                Debug.Log("ArtStudio face distance " + distance.ToString("0.00") + " m");
+                if (Mathf.Abs(distance - JumpscareController.FaceDistance) > 0.1f) throw new Exception("The face is at " + distance + " m");
+                Set(game, "State", state);
+            }
+            else game.GetComponent<JumpscareController>().End();
             Shot(ui, game, state.ToString().ToLowerInvariant());
         }
         File.Delete(Path.Combine(Application.persistentDataPath, SaveShift.FileName));
         Debug.Log("ArtStudio previews done");
+    }
+
+    /// <summary>One picture of every mascot in its own layer. Batch mode needs -previewDir too.</summary>
+    public static void RenderMascots()
+    {
+        ShaderUtil.allowAsyncCompilation = false;
+        SaveShift.FileName = "preview-save.json";
+        EditorSceneManager.OpenScene("Assets/Scenes/Main.unity");
+        var game = Object.FindFirstObjectByType<GameDirector>();
+        var ui = game.GetComponent<HudUI>();
+        ui.game = game;
+        ui.forceTouch = true;
+        Call(game.player, "Awake");
+        Call(game.sound, "Awake");
+        Call(game, "Awake");
+        ui.Build();
+        ui.Root.enabled = false;
+        game.NewGame(true, 1234);
+        foreach (int shift in new[] { 1, 131, 183, 235, 339 })
+        {
+            game.GetType().GetMethod("LoadShift", Any).Invoke(game, new object[] { shift });
+            var monster = game.level.monster;
+            var view = game.player.transform;
+            monster.transform.position = view.position + view.forward * (monster.kind == "Ulat" ? 4.6f : 2.9f) + Vector3.down * view.position.y;
+            monster.transform.rotation = Quaternion.LookRotation(-view.forward);
+            if (monster.motion != null) monster.motion.Pose(MascotAnimator.Walk, 0.4f);
+            for (int i = 2; monster.limbs != null && i < 4; i++) monster.limbs[i].localRotation = Quaternion.Euler(-24f - i * 8f, 0f, 0f);
+            if (monster.segments != null)
+                for (int i = 0; i < monster.segments.Length; i++) monster.segments[i].SetPositionAndRotation(monster.transform.position - monster.transform.forward * 1.3f * (i + 1), monster.transform.rotation);
+            Shot(ui, game, "mascot_" + monster.kind);
+        }
+        File.Delete(Path.Combine(Application.persistentDataPath, SaveShift.FileName));
     }
 
     /// <summary>Builds the menu stage and one shift of every layer. Any exception stops the build.</summary>
@@ -150,8 +242,52 @@ public static class ArtStudio
 
     static void Shot(HudUI ui, GameDirector game, string label)
     {
+        Physics.SyncTransforms();
+        // All pictures are taken in one frame, and Unity would keep the first pose.
+        foreach (var skin in Object.FindObjectsByType<SkinnedMeshRenderer>(FindObjectsSortMode.None)) skin.forceMatrixRecalculationPerRender = true;
+        if (game.State != GameState.Jumpscare && game.State != GameState.Caught) game.player.AdaptTorch(1f);
         ui.Refresh();
-        Save(game.player.cam, 1600, 720, Path.Combine(Environment.GetCommandLineArgs()[Array.IndexOf(Environment.GetCommandLineArgs(), "-previewDir") + 1], label + ".png"), false);
+        var args = Environment.GetCommandLineArgs();
+        string path = Path.Combine(args[Array.IndexOf(args, "-previewDir") + 1], label + ".png");
+        // In the game the UI is drawn after post-processing, so it gets its own camera here.
+        const int uiLayer = 5;
+        foreach (var t in ui.Root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = uiLayer;
+        var cam = game.player.cam;
+        cam.cullingMask = ~(1 << uiLayer);
+        Save(cam, 1600, 720, path, false);
+        if (!ui.Root.enabled) return;
+        var glass = new GameObject("UI Camera").AddComponent<Camera>();
+        glass.cullingMask = 1 << uiLayer;
+        glass.clearFlags = CameraClearFlags.SolidColor;
+        glass.nearClipPlane = 0.05f;
+        glass.allowHDR = false;
+        ui.Root.worldCamera = glass;
+        // One picture on black and one on white give the exact transparency.
+        glass.backgroundColor = Color.black;
+        Save(glass, 1600, 720, path + ".b.png", false);
+        glass.backgroundColor = Color.white;
+        Save(glass, 1600, 720, path + ".w.png", false);
+        Color32[] scene = Read(path), black = Read(path + ".b.png"), white = Read(path + ".w.png");
+        for (int i = 0; i < scene.Length; i++)
+        {
+            float through = Mathf.Clamp01((white[i].g - black[i].g) / 255f);
+            scene[i] = new Color32(Over(black[i].r, scene[i].r, through), Over(black[i].g, scene[i].g, through), Over(black[i].b, scene[i].b, through), 255);
+        }
+        var image = new Texture2D(1600, 720, TextureFormat.RGB24, false);
+        image.SetPixels32(scene);
+        File.WriteAllBytes(path, image.EncodeToPNG());
+        File.Delete(path + ".b.png");
+        File.Delete(path + ".w.png");
+        Object.DestroyImmediate(glass.gameObject);
+    }
+
+    static byte Over(byte top, byte below, float through) => (byte)Mathf.Min(255f, top + below * through);
+
+    static Color32[] Read(string path)
+    {
+        var image = new Texture2D(2, 2);
+        image.LoadImage(File.ReadAllBytes(path));
+        return image.GetPixels32();
     }
 
     static void Call(object target, string method) => target.GetType().GetMethod(method, Any).Invoke(target, null);

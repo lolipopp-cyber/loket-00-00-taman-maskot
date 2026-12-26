@@ -106,29 +106,105 @@ def scrape(length=1.6):
     return noise * np.sin(2 * np.pi * (2100 * t + 260 * t ** 2)) * np.sin(np.pi * np.arange(n) / n) ** 3
 
 
+VOWELS = {'a': ((800, 130), (1200, 160), (2900, 300)), 'o': ((450, 100), (820, 130), (2700, 300)), 'i': ((310, 80), (2200, 220), (3000, 300))}
+
+
+def vowel(freq, kind):
+    """How strongly a throat lets this frequency through."""
+    return sum(level / (1 + ((freq - f) / width) ** 2) for (f, width), level in zip(VOWELS[kind], (1.0, 0.7, 0.35)))
+
+
+def choir(notes, length, kind='a', slide=0.0):
+    """Children who hold notes that do not belong together."""
+    n = int(length * SR)
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    for note in notes:
+        for d in (-0.22, 0.05, 0.24):
+            f = midi(note + d)
+            vibrato = 0.22 * np.sin(2 * np.pi * (5.2 + d) * t + note) + slide * (t / length) ** 2
+            phase = 2 * np.pi * np.cumsum(f * 2 ** (vibrato / 12)) / SR
+            for k in range(1, 13):
+                if f * k < 6000:
+                    out += np.sin(phase * k + k * d * 7) * vowel(f * k, kind) / k ** 0.35
+    return out * np.sin(np.pi * np.arange(n) / n) ** 1.3 / len(notes) / 2.2
+
+
+def whisper(length=2.6, syllables=9):
+    """Speech without words: breath noise that jumps between vowels."""
+    n = int(length * SR)
+    noise = np.fft.rfft(rng.standard_normal(n))
+    freqs = np.fft.rfftfreq(n, 1 / SR)
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    for i in range(syllables):
+        kind = 'aoi'[rng.integers(0, 3)]
+        shaped = np.fft.irfft(noise * (vowel(freqs, kind) + 0.10 / (1 + ((freqs - 5500) / 1500) ** 2)), n)
+        middle = (i + 0.5 + rng.uniform(-0.2, 0.2)) * length / syllables
+        out += shaped * np.exp(-((t - middle) / (length / syllables * 0.33)) ** 2)
+    return out / (np.abs(out).max() + 1e-9)
+
+
+def shriek(start, end, length):
+    """Violins that slide up together until it hurts."""
+    n = int(length * SR)
+    t = np.arange(n) / n
+    out = np.zeros(n)
+    for i in range(10):
+        note = start + i * 0.55 + (end - start) * t ** 1.6 + 0.25 * np.sin(2 * np.pi * (6 + i * 0.3) * t * length + i)
+        phase = 2 * np.pi * np.cumsum(midi(note)) / SR
+        out += np.sin(phase) + 0.6 * np.sin(phase * 2 + i) + 0.35 * np.sin(phase * 3)
+    return out / 10 * t ** 1.8 * np.minimum((1 - t) * 60, 1)
+
+
+def swell(length=3.0):
+    """A reversed blow: it grows out of nothing and stops dead."""
+    n = int(length * SR)
+    t = np.arange(n) / n
+    noise = np.cumsum(rng.standard_normal(n))
+    noise -= np.convolve(noise, np.ones(900) / 900, 'same')
+    noise /= np.abs(noise).max()
+    return (noise * 0.6 + np.sin(2 * np.pi * 41 * t * length)) * t ** 4
+
+
 def menu():
-    """A broken carnival waltz in A minor, 80 bpm, 16 bars."""
-    beat = 60 / 80
+    """A lullaby on a dying music box. Something breathes along and the choir is wrong."""
+    beat = 60 / 54
     tr = Track(beat * 3 * 16)
-    tr.drone(midi(33), 0.16, 2)
-    tr.drone(midi(40), 0.05, 3)
-    melody = [(76, 72, 69), (71, 72, 74), (72, 69, 64), (68, 69, 71), (72, 76, 81), (80, 77, 74), (76, 72, 71), (69, None, 64),
-              (76, 72, 69), (71, 72, 75), (72, 69, 63), (68, 69, 71), (72, 77, 81), (80, 76, 74), (71, 68, 64), (69, None, None)]
-    bass = [45, 40, 45, 40, 41, 38, 40, 45, 45, 39, 45, 40, 41, 38, 40, 45]
+    seconds = tr.n / SR
+    tr.drone(midi(26), 0.21, 2)
+    tr.drone(midi(27), 0.12, 3, 0.8)
+    tr.drone(midi(32), 0.05, 5, 0.9)
+    melody = [(76, 72, 69), (71, 72, None), (72, 69, 64), (68, None, None), (72, 76, 81), (80, 77, None), (76, 71, 70), (69, None, None),
+              (76, 72, 69), (71, 72, 75), (72, None, 63), (68, 69, None), (72, 77, 82), (80, 75, 74), (71, None, 64), (63, None, None)]
     for bar, notes in enumerate(melody):
+        sag = -0.35 * (bar % 8) / 8 - (1.1 if bar in (6, 14) else 0)  # the spring runs down
         for i, note in enumerate(notes):
             if note is None:
                 continue
-            late = rng.uniform(0, 0.05) + (0.12 if (bar, i) in ((6, 2), (13, 1)) else 0)  # the box sticks
-            tr.add((bar * 3 + i) * beat + late, music_box(note, rng.uniform(-0.12, 0.12)), 0.34, rng.uniform(-0.35, 0.35), 0.5)
-        tr.add(bar * 3 * beat, music_box(bass[bar] + 12, -0.1, 3), 0.22, -0.2, 0.5)
-        if bar % 4 == 2:
-            tr.add(bar * 3 * beat, strings((57, 60, 63), beat * 6), 0.16, 0.2, 0.7)
-    for bar in (3, 11):
-        tr.add(bar * 3 * beat, groan(), 0.10, 0.4, 0.8)
-    tr.add(0, boom(), 0.5, 0, 0.4)
-    tr.add(24 * beat, boom(), 0.4, 0, 0.4)
-    return tr.render(1.6, 0.75)
+            late = rng.uniform(0, 0.09) + (0.35 if (bar, i) in ((6, 2), (13, 1), (10, 2)) else 0)
+            tr.add((bar * 3 + i) * beat + late, music_box(note + sag, rng.uniform(-0.18, 0.18), 3), 0.30, rng.uniform(-0.4, 0.4), 0.55)
+            if bar > 7:  # a second box, a semitone off, from another room
+                tr.add((bar * 3 + i) * beat + late + 0.21, music_box(note + sag - 11.1, 0, 3), 0.10, -0.7, 0.95)
+    for bar, notes, kind in ((2, (57, 58, 63), 'o'), (6, (62, 63, 68, 69), 'a'), (10, (56, 57, 62), 'o'), (13, (68, 69, 74, 75), 'a')):
+        tr.add(bar * 3 * beat, choir(notes, beat * 8, kind, -1.0), 0.20, rng.uniform(-0.3, 0.3), 0.75)
+    for at, side in ((7, -0.95), (19, 0.95), (31, -0.8), (43, 0.9)):
+        tr.add(at, whisper(), 0.17, side, 0.15)  # dry, so it is close to the ear
+    tr.add(6 * 3 * beat + beat * 2 - 3.4, shriek(79, 98, 6.0), 0.17, 0.1, 0.5)
+    tr.add(14 * 3 * beat - 4.0, shriek(74, 103, 7.0), 0.21, -0.1, 0.5)
+    for at in (6 * 3 * beat + beat * 2 + 2.6, 14 * 3 * beat + 3.0):
+        tr.add(at, boom(33, 1.1), 1.0, 0, 0.45)
+        tr.add(at - 3.0, swell(3.0), 0.45, 0, 0.3)
+    for bar in (3, 9, 15):
+        tr.add(bar * 3 * beat, groan(6, 78, 38), 0.17, rng.uniform(-0.6, 0.6), 0.7)
+    at, gap = 0.0, 1.25
+    while at < seconds - 1:  # the heart speeds up towards the end of the loop
+        level = 0.24 + 0.20 * at / seconds
+        tr.add(at, boom(48, 0.12), level, 0, 0.1)
+        tr.add(at + 0.26, boom(41, 0.10), level * 0.7, 0, 0.1)
+        at += gap
+        gap = max(0.62, gap * 0.985)
+    return tr.render(2.6, 0.8)
 
 
 def ambience():
@@ -146,6 +222,12 @@ def ambience():
         tr.add(start, groan(rng.uniform(4, 6.5), rng.uniform(80, 120)), 0.10, rng.uniform(-0.7, 0.7), 0.85)
     for start in (18.5, 44, 60.5):
         tr.add(start, scrape(), 0.05, rng.uniform(-0.8, 0.8), 0.9)
+    for at, notes, kind in ((14, (50, 51, 56), 'o'), (36, (62, 63, 69), 'a'), (54, (55, 56, 61), 'o')):
+        tr.add(at, choir(notes, 9, kind, -0.8), 0.13, rng.uniform(-0.5, 0.5), 0.92)
+    for at, side in ((7, 0.95), (26, -0.95), (42.5, 0.9), (62, -0.9)):
+        tr.add(at, whisper(2.4, 8), 0.10, side, 0.3)
+    tr.add(39, shriek(70, 91, 5.5), 0.09, 0.5, 0.85)
+    tr.add(67, swell(4), 0.30, 0, 0.4)
     for i in range(24):
         gain = 0.16 + 0.12 * np.sin(2 * np.pi * i / 24)
         tr.add(i * 3, boom(46, 0.13), gain, 0, 0.2)
@@ -154,8 +236,8 @@ def ambience():
 
 
 def chase():
-    """Fast pulse with stabbing strings, 150 bpm, 12 bars."""
-    beat = 60 / 150
+    """Fast pulse, a rising siren and screaming strings, 168 bpm, 12 bars."""
+    beat = 60 / 168
     tr = Track(beat * 4 * 12)
     tr.drone(midi(28), 0.12, 6)
     for i in range(48):
@@ -174,6 +256,10 @@ def chase():
         tr.add(bar * 4 * beat, strings((top, top + 1, top + 6), beat * 3, 1 / beat * 2), 0.24, 0.3 * (-1) ** bar, 0.4)
         if bar % 3 == 2:
             tr.add((bar * 4 + 2) * beat, scrape(1.2), 0.16, -0.4, 0.5)
+    for bar in (0, 4, 8):
+        tr.add(bar * 4 * beat, shriek(72 + bar / 2, 96 + bar / 2, beat * 16), 0.20, 0, 0.35)
+        tr.add((bar + 4) * 4 * beat, boom(36, 0.8), 0.8, 0, 0.3)
+        tr.add((bar + 2) * 4 * beat, choir((74, 75, 80, 81), beat * 8, 'a', 1.5), 0.26, 0.2 * (-1) ** bar, 0.5)
     return tr.render(0.7, 0.85)
 
 
