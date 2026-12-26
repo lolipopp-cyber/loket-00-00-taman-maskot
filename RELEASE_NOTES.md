@@ -18,7 +18,7 @@ Windows SmartScreen bisa muncul karena aplikasi ini tidak ditandatangani.
 2. Buka file itu dan izinkan pemasangan dari sumber ini jika diminta.
 3. Butuh HP ARM 64-bit.
 
-APK ini memakai tanda tangan debug, jadi Play Protect bisa memberi peringatan. Paket bawaan Unity menambahkan izin internet dan pembelian (BILLING). Game tidak memakai keduanya.
+APK ini memakai tanda tangan debug, jadi Play Protect bisa memberi peringatan. Game ini tidak meminta izin internet atau pembelian.
 
 ## Cara bermain
 
