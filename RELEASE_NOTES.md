@@ -20,14 +20,24 @@ The game has a new name, a new story and a new voice. LOKET 00:00 - Taman Maskot
 - **Not fully played yet.** The editor check walks the whole story from the first card to the exit, and the logic tests pass. In the built game, only chapter 1 and the start of chapter 2 were run. That run ended early in chapter 2 for an unknown reason, without an error in the log. This final build was not started again. Please report problems in Issues.
 - The game was made on a computer without a graphics card, so the frame rate on a real PC is not measured.
 - Saves from version 2 are not carried over.
-- Windows only this time. There is no new Android APK.
+- **The Android APK was never started on a phone.** It needs a 64-bit phone (ARM64). Its textures are 2K, its lamps cast no shadows, and it renders at a lower resolution than the PC version.
+- The APK installs as a new app next to version 2. It is signed with a debug key, so Play Protect may show a warning.
 - The 4K textures need more video memory than version 2.
 - The voices are synthetic (Piper).
 - The program is not signed, so Windows SmartScreen may show a warning.
 
 ## How to start
 
+### Windows
+
 1. Download `Midnight-Booth-Windows.zip` and unpack the whole folder.
 2. Start `MIDNIGHT BOOTH - THE MASCOT ARCHIVE.exe`.
 
 WASD and mouse to move, Shift to run, Ctrl or C to crouch, Space to jump, E to use, F for the torch, Esc to pause.
+
+### Android
+
+1. Download `Midnight-Booth-Android.apk` on the phone.
+2. Open it and allow the installation from this source.
+
+Drag on the left side of the screen to move and on the right side to look. The other actions have buttons on the screen.

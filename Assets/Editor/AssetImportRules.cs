@@ -5,7 +5,7 @@ using UnityEngine;
 public class AssetImportRules : AssetPostprocessor
 {
     /// <summary>Raise this number after a change here, so that Unity imports the files again.</summary>
-    public override uint GetVersion() => 5;
+    public override uint GetVersion() => 6;
 
     void OnPreprocessTexture()
     {
@@ -73,6 +73,7 @@ public class AssetImportRules : AssetPostprocessor
         bool story = StoryMascot(assetPath), wide = story && !assetPath.EndsWith("_mask.png") && !assetPath.EndsWith("_glow.png");
         importer.anisoLevel = 16;
         importer.maxTextureSize = wide ? 4096 : 2048;
+        if (story) importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = wide ? 2048 : 1024, format = TextureImporterFormat.ASTC_6x6 });
         if (story) importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Standalone", overridden = true, maxTextureSize = wide ? 4096 : 2048, format = assetPath.EndsWith("_normal.png") ? TextureImporterFormat.BC5 : assetPath.EndsWith("_mask.png") ? TextureImporterFormat.DXT5 : TextureImporterFormat.DXT1 });
         importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 1024, format = TextureImporterFormat.ASTC_6x6 });
     }
