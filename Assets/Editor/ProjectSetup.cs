@@ -6,13 +6,13 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
-/// <summary>Creates the URP settings, materials and Main scene. Menu: Loket > Buat Ulang Scene.</summary>
+/// <summary>Creates the URP settings, materials and Main scene. Menu: Midnight Booth > Rebuild the Scenes.</summary>
 public static class ProjectSetup
 {
     const string ScenePath = "Assets/Scenes/Main.unity";
     const string UrpData = "Packages/com.unity.render-pipelines.universal/Runtime/Data/";
 
-    [MenuItem("Loket/Buat Ulang Scene")]
+    [MenuItem("Midnight Booth/Rebuild the Scenes")]
     public static void Run()
     {
         foreach (var folder in new[] { "Assets/Settings", "Assets/Resources/Materials", "Assets/Scenes" }) Directory.CreateDirectory(folder);
@@ -24,14 +24,17 @@ public static class ProjectSetup
         SetupScene();
         MapSetup.Build();
         AssetDatabase.SaveAssets();
-        Debug.Log("ProjectSetup selesai");
+        Debug.Log("ProjectSetup done");
     }
+
+    /// <summary>A colon is not allowed in a Windows path, and this name is also the folder of the save file and the name of the program.</summary>
+    public const string ProductName = "MIDNIGHT BOOTH - THE MASCOT ARCHIVE";
 
     public static void SetupPlayer()
     {
-        PlayerSettings.companyName = "Taman Maskot";
-        PlayerSettings.productName = "LOKET 00-00 Taman Maskot";
-        PlayerSettings.bundleVersion = "2.0.0";
+        PlayerSettings.companyName = "Midnight Booth";
+        PlayerSettings.productName = ProductName;
+        PlayerSettings.bundleVersion = "3.0.0";
         PlayerSettings.colorSpace = ColorSpace.Linear;
         PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
         PlayerSettings.runInBackground = true;
@@ -46,7 +49,7 @@ public static class ProjectSetup
         return asset;
     }
 
-    static ScriptableRendererFeature ambientOcclusion;
+    static ScriptableRendererFeature ambientOcclusion, captureBlur;
 
     /// <summary>The URP class for ambient occlusion is internal, so it is created by name.</summary>
     static ScriptableRendererFeature AddAmbientOcclusion(UniversalRendererData renderer)
@@ -54,19 +57,39 @@ public static class ProjectSetup
         var type = typeof(UniversalRendererData).Assembly.GetType("UnityEngine.Rendering.Universal.ScreenSpaceAmbientOcclusion", true);
         var feature = (ScriptableRendererFeature)ScriptableObject.CreateInstance(type);
         feature.name = "Ambient Occlusion";
-        AssetDatabase.AddObjectToAsset(feature, renderer);
         var settings = new SerializedObject(feature);
         settings.FindProperty("m_Settings.Intensity").floatValue = 1.7f;
         settings.FindProperty("m_Settings.Radius").floatValue = 0.35f;
         settings.FindProperty("m_Settings.DirectLightingStrength").floatValue = 0.45f;
         settings.ApplyModifiedPropertiesWithoutUndo();
+        return Register(feature, renderer);
+    }
+
+    /// <summary>The radial blur of the capture runs before the other effects, so grain and grading stay sharp.</summary>
+    static ScriptableRendererFeature AddCaptureBlur(UniversalRendererData renderer)
+    {
+        var material = Replace(new Material(Load<Shader>("Assets/Shaders/RadialBlur.shader")), "Assets/Settings/RadialBlur.mat");
+        var feature = ScriptableObject.CreateInstance<FullScreenPassRendererFeature>();
+        feature.name = "Capture Blur";
+        feature.passMaterial = material;
+        feature.injectionPoint = FullScreenPassRendererFeature.InjectionPoint.BeforeRenderingPostProcessing;
+        feature.fetchColorBuffer = true;
+        feature.requirements = ScriptableRenderPassInput.None;
+        feature.SetActive(false);
+        return Register(feature, renderer);
+    }
+
+    static ScriptableRendererFeature Register(ScriptableRendererFeature feature, UniversalRendererData renderer)
+    {
+        AssetDatabase.AddObjectToAsset(feature, renderer);
         AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feature, out _, out long id);
         var list = new SerializedObject(renderer);
         var features = list.FindProperty("m_RendererFeatures");
         var map = list.FindProperty("m_RendererFeatureMap");
-        features.arraySize = map.arraySize = 1;
-        features.GetArrayElementAtIndex(0).objectReferenceValue = feature;
-        map.GetArrayElementAtIndex(0).longValue = id;
+        int at = features.arraySize;
+        features.arraySize = map.arraySize = at + 1;
+        features.GetArrayElementAtIndex(at).objectReferenceValue = feature;
+        map.GetArrayElementAtIndex(at).longValue = id;
         list.ApplyModifiedPropertiesWithoutUndo();
         return feature;
     }
@@ -75,7 +98,10 @@ public static class ProjectSetup
     {
         var renderer = Replace(ScriptableObject.CreateInstance<UniversalRendererData>(), "Assets/Settings/Renderer.asset");
         renderer.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>(UrpData + "PostProcessData.asset");
+        // Large halls hold more than eight lamps.
+        renderer.renderingMode = RenderingMode.ForwardPlus;
         ambientOcclusion = AddAmbientOcclusion(renderer);
+        captureBlur = AddCaptureBlur(renderer);
         EditorUtility.SetDirty(renderer);
 
         var urp = Replace(UniversalRenderPipelineAsset.Create(renderer), "Assets/Settings/URP.asset");
@@ -85,6 +111,9 @@ public static class ProjectSetup
         var so = new SerializedObject(urp);
         so.FindProperty("m_AdditionalLightShadowsSupported").boolValue = true;
         so.FindProperty("m_SoftShadowsSupported").boolValue = true;
+        so.FindProperty("m_AdditionalLightsShadowmapResolution").intValue = 4096;
+        so.FindProperty("m_ReflectionProbeBlending").boolValue = true;
+        so.FindProperty("m_ReflectionProbeBoxProjection").boolValue = true;
         so.ApplyModifiedPropertiesWithoutUndo();
 
         GraphicsSettings.defaultRenderPipeline = urp;
@@ -94,12 +123,16 @@ public static class ProjectSetup
             QualitySettings.SetQualityLevel(i, false);
             QualitySettings.renderPipeline = urp;
             QualitySettings.vSyncCount = 1;
+            QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
+            QualitySettings.realtimeReflectionProbes = true;
         }
         QualitySettings.SetQualityLevel(level, false);
+        // ForceEnable raises every texture to this level.
+        Texture.SetGlobalAnisotropicFilteringLimits(16, 16);
     }
 
     const string World = "Assets/Textures/World/";
-    static readonly string[] Mascots = { "Bubu", "Mimic", "Kucing", "Ulat", "UlatSegment", "Dino", "Raja" };
+    static readonly string[] Mascots = { "Bubu", "Mimic", "Crawler", "Warden", "Prototype", "Kucing", "Ulat", "UlatSegment", "Dino" };
 
     static void SetupMaterials()
     {
@@ -144,7 +177,7 @@ public static class ProjectSetup
         AssetDatabase.SaveAssets();
     }
 
-    static string ModelName(string kind) => kind == "Bubu" ? "MascotEnemy" : kind == "Mimic" ? "MimicMascot" : "Mascot" + kind;
+    static string ModelName(string kind) => MascotAnimationSetup.Models.TryGetValue(kind, out string file) ? file : "Mascot" + kind;
 
     public static T Load<T>(string path) where T : Object
     {
@@ -211,10 +244,10 @@ public static class ProjectSetup
             var model = Object.Instantiate(Load<GameObject>("Assets/Models/" + ModelName(kind) + ".fbx"));
             foreach (var skin in model.GetComponentsInChildren<SkinnedMeshRenderer>()) skin.sharedMaterials = new[] { Saved("Mascot" + kind) };
             foreach (var old in model.GetComponentsInChildren<Animator>()) Object.DestroyImmediate(old);
-            if (kind == "Bubu" || kind == "Mimic")
+            if (MascotAnimationSetup.Models.ContainsKey(kind))
             {
                 var animator = model.AddComponent<Animator>();
-                animator.runtimeAnimatorController = kind == "Bubu" ? MascotAnimationSetup.Build() : MascotAnimationSetup.BuildMimic();
+                animator.runtimeAnimatorController = MascotAnimationSetup.Build(kind);
                 animator.applyRootMotion = false; // the AI moves the mascot
                 animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             }
@@ -328,9 +361,14 @@ public static class ProjectSetup
 
         game = root.AddComponent<GameDirector>();
         game.layersJson = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/layers.json");
+        game.archivesJson = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/archives.json");
         game.sound = sound;
+        game.voice = root.AddComponent<VoiceDirector>();
+        game.voice.game = game;
+        game.voice.script = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/voice.json");
         game.player = player;
         game.ambientOcclusion = ambientOcclusion;
+        game.captureBlur = captureBlur;
         player.game = game;
         root.AddComponent<JumpscareController>().game = game;
         root.AddComponent<HideSpotController>().game = game;

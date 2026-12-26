@@ -109,6 +109,12 @@ public class Monster : MonoBehaviour, IHunter
             UseAbility(distance);
         }
 
+        if (!Chasing)
+        {
+            if (player.Hidden != null && distance < 7f) game.voice.Cue(VoiceName, "hide");
+            else if (distance < 12f && Lit(player, distance)) game.voice.Cue(VoiceName, "torch");
+        }
+
         // A hiding place is safe unless the mascot saw the player step in.
         if (distance < CatchRange && !game.hiding.Safe && !Blocked(player)) game.Caught();
     }
@@ -116,6 +122,7 @@ public class Monster : MonoBehaviour, IHunter
     void Hunt()
     {
         game.sound.PlayAt("toa", transform.position);
+        game.voice.Cue(VoiceName, "chase", true);
         game.shift.Detect();
     }
 
@@ -130,7 +137,7 @@ public class Monster : MonoBehaviour, IHunter
         {
             warned = true;
             game.sound.PlayAt("growl", transform.position, 0.7f);
-            game.Message("Ia merasakan cahayamu. Alihkan senter!", 2f);
+            game.Message("It feels your light. Turn it away!", 2f);
         }
         if (torchTime < TorchLimit) return;
         torchTime = 0f;
@@ -179,7 +186,7 @@ public class Monster : MonoBehaviour, IHunter
         game.shift.isBeingChased = false;
         path.Clear();
         searches = 2; // it walks around here for a while
-        game.Message("Ia kehilangan jejakmu.");
+        game.Message("It has lost your trail.");
     }
 
     void Walk(PlayerController player)
@@ -250,7 +257,7 @@ public class Monster : MonoBehaviour, IHunter
         switch (kind)
         {
             case "Kucing":
-                if (level.PaperBarrier(Level.CellAt(game.player.transform.position))) game.Message("Lidah kertas menutup lorong!");
+                if (level.PaperBarrier(Level.CellAt(game.player.transform.position))) game.Message("A paper tongue closes the corridor!");
                 break;
             case "Dino":
                 level.AddTrap(transform.position);
@@ -336,7 +343,10 @@ public class Monster : MonoBehaviour, IHunter
     }
 
     /// <summary>From the middle of the head to the front of the face.</summary>
-    public float FaceDepth => kind == "Ulat" ? 1.3f : kind == "Bubu" ? 0.40f : 0.55f;
+    public float FaceDepth => kind == "Ulat" ? 1.3f : kind == "Bubu" ? 0.40f : kind == "Crawler" ? 0.42f : kind == "Warden" ? 0.52f : 0.55f;
+
+    /// <summary>The five story monsters speak. The others leave the words to the Director.</summary>
+    public string VoiceName => kind == "Bubu" || kind == "Crawler" || kind == "Warden" || kind == "Prototype" ? kind.ToLowerInvariant() : "director";
 
     /// <summary>Starts the attack animation.</summary>
     public void Attack()

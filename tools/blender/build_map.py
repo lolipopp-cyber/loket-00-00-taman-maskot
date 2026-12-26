@@ -1027,6 +1027,7 @@ def core():
     point('core', 44, y + 1.35, 58.9, 180)
     point('prototype', 58, y, 40, 270)
     point('core_in', 25.5, y, 40, 90)
+    point('way_out', 71, y, 40, 90)
 
 
 # ---------------------------------------------------------- moving objects
@@ -1081,6 +1082,45 @@ def movers():
     for x in (-0.1, 0.1):
         tube([(x, 0, 0.13), (x, 0.05, 0.36)], 0.018, 'Rust', name, 7)
     tube([(-0.16, 0.055, 0.37), (0.16, 0.055, 0.37)], 0.034, 'Wood', name, 10)
+    # An access card on a torn neck strap
+    name = dynamic('D_Card', (0, 0, 0))
+    box((-0.054, 0, -0.086), (0.054, 0.006, 0.086), 'Plaster', name, bevel=0.0015)
+    box((-0.054, 0.0062, 0.052), (0.054, 0.0072, 0.076), 'Glow', name)
+    box((-0.040, 0.0062, -0.030), (0.004, 0.0072, 0.036), 'Dark', name)
+    tube([(0, 0.004, 0.082), (0.05, 0.010, 0.15), (0.16, 0.008, 0.17), (0.20, 0.006, 0.05), (0.13, 0.006, -0.06), (0.22, 0.005, -0.14)], 0.007, 'Fabric', name, 6)
+    # A card reader: the slot faces +z
+    name = dynamic('D_Reader', (0, 0, 0))
+    box((-0.13, -0.22, 0), (0.13, 0.22, 0.07), 'PaintedMetal', name, bevel=0.012)
+    box((-0.10, 0.03, 0.07), (0.10, 0.17, 0.085), 'Dark', name, bevel=0.005)
+    box((-0.08, 0.05, 0.085), (0.08, 0.15, 0.088), 'Glow', name)
+    box((0.055, -0.19, 0.07), (0.10, 0.0, 0.115), 'Rust', name, bevel=0.006)
+    box((0.020, -0.19, 0.07), (0.042, 0.0, 0.115), 'Rust', name, bevel=0.006)
+    tube([(-0.05, -0.22, 0.03), (-0.06, -0.60, 0.03), (-0.02, -1.30, 0.02)], 0.014, 'Dark', name, 6)
+    # A coolant valve: the pipe and its bolts, then the wheel that turns around +z
+    name = dynamic('D_ValveBase', (0, 0, 0))
+    tube([(-0.55, 0, 0.12), (0.55, 0, 0.12)], 0.12, 'Rust', name, 16)
+    for x in (-0.55, -0.24, 0.24, 0.55):
+        tube([(x - 0.03, 0, 0.12), (x + 0.03, 0, 0.12)], 0.175, 'PaintedMetal', name, 16)
+    tube([(0, 0, 0.12), (0, 0, 0.32)], [0.10, 0.06], 'Rust', name, 12)
+    name = dynamic('D_ValveWheel', (0, 0, 0.36))
+    tube([(0.24 * math.cos(a), 0.24 * math.sin(a), 0.36) for a in np.linspace(0, 2 * math.pi, 29)], 0.026, 'PaintedMetal', name, 8, caps=False)
+    for i in range(5):
+        a = i / 5 * 2 * math.pi
+        tube([(0, 0, 0.36), (0.23 * math.cos(a), 0.23 * math.sin(a), 0.36)], 0.017, 'Rust', name, 6)
+    tube([(0, 0, 0.30), (0, 0, 0.40)], [0.05, 0.035], 'Rust', name, 10)
+    # The console of the core
+    name = dynamic('D_Console', (0, 0, 0))
+    box((-0.95, -1.35, -0.45), (0.95, -0.42, 0.18), 'BluePlate', name, bevel=0.03)
+    box((-0.98, -0.44, -0.48), (0.98, -0.30, 0.30), 'Rust', name, (14, 0, 0), 0.02)
+    box((-0.90, -0.30, -0.50), (0.90, 0.62, -0.36), 'PaintedMetal', name, bevel=0.03)
+    for i, x in enumerate((-0.58, 0.0, 0.58)):
+        box((x - 0.25, 0.10, -0.36), (x + 0.25, 0.50, -0.33), 'Dark', name, bevel=0.01)
+        box((x - 0.21, 0.14, -0.33), (x + 0.21, 0.46, -0.325), 'Glow' if i != 1 else 'Dark', name)
+    for i in range(9):
+        x = -0.72 + i * 0.18
+        tube([(x, -0.26, 0.12), (x, -0.20, 0.13)], 0.022, 'Glow' if i % 3 == 0 else 'Dark', name, 8)
+    for x in (-0.7, 0.7):
+        tube([(x, -1.30, -0.30), (x * 1.3, -1.32, -0.75), (x * 1.6, -1.30, -1.4)], 0.05, 'Dark', name, 8)
     name = dynamic('D_Tape', (0, 0, 0))
     box((-0.095, 0, -0.052), (0.095, 0.026, 0.052), 'Dark', name, bevel=0.004)
     box((-0.06, 0.026, -0.03), (0.06, 0.028, 0.03), 'Plaster', name)

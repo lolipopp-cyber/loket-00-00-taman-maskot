@@ -19,7 +19,8 @@ public class AutoTest : MonoBehaviour
         if (Array.IndexOf(args, "-autotest") < 0) { enabled = false; return; }
         int s = Array.IndexOf(args, "-shots");
         if (s >= 0 && s + 1 < args.Length) shots = args[s + 1];
-        SaveShift.Key = "autotest-save";
+        SaveSystem.FileName = "autotest-progress.json";
+        SaveSystem.Delete();
         Application.logMessageReceived += (text, trace, type) =>
         {
             if (type == LogType.Exception || type == LogType.Error) Finish(false, text + "\n" + trace);
@@ -38,7 +39,7 @@ public class AutoTest : MonoBehaviour
     void Update()
     {
         if (deadline > 0f && Time.realtimeSinceStartup > deadline)
-            Finish(false, "Waktu habis di malam " + game.shift.currentShift + ", state " + game.State);
+            Finish(false, "Out of time in shift " + game.shift.currentShift + ", state " + game.State);
     }
 
     IEnumerator Run()
@@ -63,7 +64,7 @@ public class AutoTest : MonoBehaviour
         var first = game.level.terminals[0];
         game.OpenPuzzle(first);
         yield return Shot("puzzle");
-        if (game.Submit("salah") || first.solved || game.shift.noiseLevel < 30f) { Finish(false, "Jawaban salah diterima"); yield break; }
+        if (game.Submit("wrong") || first.solved || game.shift.noiseLevel < 30f) { Finish(false, "A wrong answer was accepted"); yield break; }
 
         game.invincible = true;
         int nights = 0, credits = 0, lastLayer = -1;
@@ -81,6 +82,7 @@ public class AutoTest : MonoBehaviour
             {
                 yield return GoTo(item.cell);
                 item.Interact(game);
+                if (game.State == GameState.Reading) game.CloseFile();
             }
             foreach (var t in game.level.terminals)
             {
@@ -88,7 +90,7 @@ public class AutoTest : MonoBehaviour
                 yield return GoTo(t.cell);
                 t.Interact(game);
                 if (game.State == GameState.Puzzle) game.Submit(t.puzzle.answer);
-                if (!t.solved) { Finish(false, "Jawaban benar ditolak: " + t.puzzle.kind); yield break; }
+                if (!t.solved) { Finish(false, "A right answer was refused: " + t.puzzle.kind); yield break; }
             }
             var panel = game.level.fuseBox;
             if (panel != null)
@@ -111,8 +113,8 @@ public class AutoTest : MonoBehaviour
             yield return null;
         }
         yield return Shot("ending");
-        bool ok = game.TrueEnding && nights == 15 && credits == 2;
-        Finish(ok, "malam=" + nights + " credits=" + credits + " cap=" + game.save.CapCount + " pita=" + game.save.TapeCount + " trueEnding=" + game.TrueEnding);
+        bool ok = game.TrueEnding && nights == 16 && credits == 2;
+        Finish(ok, "nights=" + nights + " credits=" + credits + " seals=" + game.save.CapCount + " tapes=" + game.save.TapeCount + " trueEnding=" + game.TrueEnding);
     }
 
     /// <summary>Walks through the maze with the real character controller, so walls count.</summary>

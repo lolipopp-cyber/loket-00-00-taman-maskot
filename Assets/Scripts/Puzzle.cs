@@ -21,24 +21,24 @@ public class Puzzle
             case "clock":
                 int step = rng.Next(3, 10), ticket = rng.Next(2, 7);
                 int minutes = 24 * 60 - step * ticket;
-                p.text = "Jam loket menunjuk 00:00 dan berjalan MUNDUR " + step + " menit untuk setiap karcis.\n" +
-                         "Kamu memegang karcis ke-" + ticket + ". Ketik jam pada karcismu (JJMM).";
+                p.text = "The booth clock shows 00:00. It runs BACKWARDS, " + step + " minutes for every ticket.\n" +
+                         "You hold ticket number " + ticket + ". Type the time on your ticket (HHMM).";
                 p.answer = (minutes / 60).ToString("00") + (minutes % 60).ToString("00");
                 break;
             case "tape":
-                p.text = "Kaset memutar 5 nada. Ingat urutannya, lalu ketik angkanya.";
+                p.text = "The tape plays 5 notes. Remember the order, then type the numbers.";
                 for (int i = 0; i < 5; i++) p.answer += rng.Next(1, 5);
                 break;
             case "mirror":
-                p.text = "Struk ini memantul di genangan air. Ketik nomor ASLINYA.";
+                p.text = "This code is seen in a mirror of water. Type the REAL number.";
                 p.answer = rng.Next(10000, 100000).ToString();
                 break;
             case "lever":
                 p.text = "";
-                p.answer = "tarik";
+                p.answer = "pull";
                 break;
             case "radio":
-                p.text = "Putar frekuensi sampai suara statis hilang, lalu kunci.";
+                p.text = "Turn the frequency until the static is gone, then lock it.";
                 p.answer = (rng.Next(885, 1076) / 10f).ToString("0.0", CultureInfo.InvariantCulture);
                 break;
             case "riddle":
@@ -48,7 +48,7 @@ public class Puzzle
                 p.answer = r.correct.ToString();
                 break;
             default:
-                throw new ArgumentException("Jenis teka-teki tidak dikenal: " + kind);
+                throw new ArgumentException("Unknown puzzle: " + kind);
         }
         return p;
     }

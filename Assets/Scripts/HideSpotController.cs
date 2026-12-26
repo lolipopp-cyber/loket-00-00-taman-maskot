@@ -26,12 +26,14 @@ public class HideSpotController : MonoBehaviour
     public void Enter(HideSpot spot)
     {
         var monster = game.Threat;
-        Spotted = monster.SeesPlayer;
-        monster.RememberPlayer();
+        // In a chapter without a monster nothing can see the player.
+        Spotted = monster != null && monster.SeesPlayer;
+        if (monster != null) monster.RememberPlayer();
         game.player.Hide(spot);
         LightRoom(spot);
         beatAt = 0f;
-        game.Message(Spotted ? "Ia melihatmu masuk!" : "Tahan napas. Jangan bersuara.", 3f);
+        game.voice.Cue("director", "hide");
+        game.Message(Spotted ? "It saw you go in!" : "Hold your breath. Not a sound.", 3f);
     }
 
     /// <summary>Eyes get used to the dark: a weak cold light shows what stands in front of the door.</summary>
@@ -71,7 +73,7 @@ public class HideSpotController : MonoBehaviour
         float volume = !active ? 0f : hidden ? HiddenBreath : Mathf.Lerp(0.55f, 0.10f, game.player.Stamina);
         breath.volume = Mathf.MoveTowards(breath.volume, volume, Time.unscaledDeltaTime * 0.18f);
 
-        Fear = hidden ? FearAt(game.Threat.DistanceTo(game.player)) : 0f;
+        Fear = hidden && game.Threat != null ? FearAt(game.Threat.DistanceTo(game.player)) : 0f;
         if (Fear <= 0f || Time.time < beatAt) return;
         beatAt = Time.time + Mathf.Lerp(1.15f, 0.42f, Fear);
         game.sound.Play("heart", Mathf.Lerp(0.25f, 1f, Fear));

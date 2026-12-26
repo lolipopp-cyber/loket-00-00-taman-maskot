@@ -1,31 +1,175 @@
 {
-  "layers": [
-    { "name": "Loket 0 (Pintu Masuk)", "monster": "Bubu", "puzzle": "clock", "size": 7, "terminals": 2, "chaseSpeed": 4.2, "wall": "#8C8F7A", "light": "#FFE2A8",
-      "intro": "Kaca loket berembun dari dalam. Jongkok agar Bubu-TOA tidak mendengar. Dengarkan bip dari TOA dan catat angkanya." },
-    { "name": "Peron Kaset", "monster": "Bubu", "puzzle": "tape", "size": 9, "terminals": 3, "chaseSpeed": 4.4, "wall": "#5F7480", "light": "#A8D8FF",
-      "intro": "Lorong berubah saat tidak kamu lihat. Ulangi urutan nada kaset." },
-    { "name": "Kantor Pajak Bayangan", "monster": "Kucing", "puzzle": "mirror", "size": 9, "terminals": 3, "chaseSpeed": 4.5, "wall": "#6E5C7D", "light": "#D9B8FF",
-      "intro": "Struk hanya terbaca dari pantulan genangan air. Lidah kertas Tiket-Nya bisa menutup lorong." },
-    { "name": "Terowongan Bus Nomer 0", "monster": "Ulat", "puzzle": "lever", "size": 11, "terminals": 3, "chaseSpeed": 3.4, "wall": "#5C5148", "light": "#FFB36B",
-      "intro": "LARI. Ulat Bus tidak punya rem. Tarik 3 tuas checkpoint. Sebagian tuas corrupt." },
-    { "name": "Ruang Server Daging", "monster": "Dino", "puzzle": "radio", "size": 10, "terminals": 3, "chaseSpeed": 4.6, "wall": "#7A4444", "light": "#FF8A7A",
-      "intro": "Cari frekuensi radio yang benar. Jangan injak cap tinta merah di lantai." },
-    { "name": "Kuburan Jadwal", "monster": "Dino", "puzzle": "riddle", "size": 10, "terminals": 3, "chaseSpeed": 4.7, "wall": "#4F5A4A", "light": "#B8FFB0",
-      "intro": "Jawab dengan benar. Satu jawaban salah mengembalikanmu satu musim." },
-    { "name": "Loket -00:00 (Inti)", "monster": "Raja", "puzzle": "mixed", "size": 11, "terminals": 4, "chaseSpeed": 4.8, "wall": "#3D3D48", "light": "#FF5A5A",
-      "intro": "Raja Maskot Kosong memakan item jika kamu diam terlalu lama. Terus bergerak." }
-  ],
-  "nightTwo": { "name": "Area Wahana & Ruang Kontrol", "monster": "Bubu", "puzzle": "clock", "size": 8, "terminals": 2, "chaseSpeed": 4.3, "wall": "#7D6A74", "light": "#9FE8D0",
-    "intro": "Listrik wahana padam dan pintu keluar mati. Cari 3 sekring, pasang ke Panel Utama. Bubu-TOA kini mendengar larimu dan merasakan sentermu." },
-  "riddles": [
-    { "question": "Jam dinding melewati 00:00. Jam berapa sekarang?", "options": ["00:01", "-00:01", "24:00"], "correct": 1 },
-    { "question": "Berapa berkas shift yang harus ditutup terminal ini?", "options": ["365", "100", "250"], "correct": 0 },
-    { "question": "Credits berjalan di malam ke-100. Apa yang sebenarnya kamu baca?", "options": ["Tiket pulang", "Daftar kru", "Formulir keberatan"], "correct": 2 },
-    { "question": "Siapa yang mendengar langkah kakimu lebih dulu?", "options": ["Bubu-TOA", "Tiket-Nya", "Sopir bus"], "correct": 0 },
-    { "question": "Bus Nomer 0 berhenti di halte mana?", "options": ["Halte terakhir", "Tidak pernah berhenti", "Halte pertama"], "correct": 1 },
-    { "question": "Struk pajak bayangan dibaca dari mana?", "options": ["Lampu neon", "Kaca loket", "Genangan air"], "correct": 2 },
-    { "question": "Terminal ini sebenarnya apa?", "options": ["Mesin pengarsipan waktu", "Gudang mainan", "Kantor pajak"], "correct": 0 },
-    { "question": "Untuk apa para maskot berjaga?", "options": ["Menjual karcis", "Menahan sesuatu di dasar loket", "Menunggu penumpang"], "correct": 1 },
-    { "question": "Berapa pita rusak yang tersebar di tujuh lapisan?", "options": ["12", "1", "7"], "correct": 2 }
-  ]
+ "layers": [
+  {
+   "name": "Booth 0 (The Entrance)",
+   "monster": "Bubu",
+   "puzzle": "clock",
+   "size": 7,
+   "terminals": 2,
+   "chaseSpeed": 4.2,
+   "wall": "#8C8F7A",
+   "light": "#FFE2A8",
+   "intro": "The glass of the booth is wet from the inside. Crouch, or Bubu will hear you. Count the beeps of the loudspeaker and write the numbers down."
+  },
+  {
+   "name": "The Tape Platform",
+   "monster": "Crawler",
+   "puzzle": "tape",
+   "size": 9,
+   "terminals": 3,
+   "chaseSpeed": 4.4,
+   "wall": "#5F7480",
+   "light": "#A8D8FF",
+   "intro": "The corridors change when you do not look. Something runs here on four hands. Repeat the notes of the tape."
+  },
+  {
+   "name": "The Shadow Tax Office",
+   "monster": "Kucing",
+   "puzzle": "mirror",
+   "size": 9,
+   "terminals": 3,
+   "chaseSpeed": 4.5,
+   "wall": "#6E5C7D",
+   "light": "#D9B8FF",
+   "intro": "The codes can only be read in puddles. The Ticket Cat closes corridors with its paper tongue."
+  },
+  {
+   "name": "Tunnel of Bus Zero",
+   "monster": "Ulat",
+   "puzzle": "lever",
+   "size": 11,
+   "terminals": 3,
+   "chaseSpeed": 3.4,
+   "wall": "#5C5148",
+   "light": "#FFB36B",
+   "intro": "RUN. The Bus Worm has no brakes. Pull the 3 checkpoint levers. Some of them are corrupted."
+  },
+  {
+   "name": "The Meat Server Room",
+   "monster": "Dino",
+   "puzzle": "radio",
+   "size": 10,
+   "terminals": 3,
+   "chaseSpeed": 4.6,
+   "wall": "#7A4444",
+   "light": "#FF8A7A",
+   "intro": "Find the right radio frequency. Do not step into the red ink on the floor."
+  },
+  {
+   "name": "The Graveyard of Schedules",
+   "monster": "Warden",
+   "puzzle": "riddle",
+   "size": 10,
+   "terminals": 3,
+   "chaseSpeed": 4.7,
+   "wall": "#4F5A4A",
+   "light": "#B8FFB0",
+   "intro": "Answer correctly. One wrong answer costs you a whole season. The Warden walks between the graves."
+  },
+  {
+   "name": "Booth -00:00 (The Core)",
+   "monster": "Prototype",
+   "puzzle": "mixed",
+   "size": 11,
+   "terminals": 4,
+   "chaseSpeed": 4.8,
+   "wall": "#3D3D48",
+   "light": "#FF5A5A",
+   "intro": "The Prototype eats what you have collected if you stand still for too long. Keep moving."
+  }
+ ],
+ "nightTwo": {
+  "name": "The Rides & The Control Room",
+  "monster": "Bubu",
+  "puzzle": "clock",
+  "size": 8,
+  "terminals": 2,
+  "chaseSpeed": 4.3,
+  "wall": "#7D6A74",
+  "light": "#9FE8D0",
+  "intro": "The rides have no power and the exit is dead. Find 3 fuses and bring them to the main panel. Bubu now hears you run and feels your torch."
+ },
+ "riddles": [
+  {
+   "question": "The clock on the wall passes 00:00. What time is it now?",
+   "options": [
+    "00:01",
+    "-00:01",
+    "24:00"
+   ],
+   "correct": 1
+  },
+  {
+   "question": "How many shift files must this terminal close?",
+   "options": [
+    "1,095",
+    "365",
+    "730"
+   ],
+   "correct": 0
+  },
+  {
+   "question": "The credits roll after shift 365. What are you really reading?",
+   "options": [
+    "A ticket home",
+    "A list of the crew",
+    "A form of objection"
+   ],
+   "correct": 2
+  },
+  {
+   "question": "Who hears your footsteps first?",
+   "options": [
+    "Bubu",
+    "The Ticket Cat",
+    "The bus driver"
+   ],
+   "correct": 0
+  },
+  {
+   "question": "At which stop does Bus Zero halt?",
+   "options": [
+    "The last stop",
+    "It never halts",
+    "The first stop"
+   ],
+   "correct": 1
+  },
+  {
+   "question": "Where do you read a shadow tax receipt?",
+   "options": [
+    "Under neon light",
+    "In the booth glass",
+    "In a puddle"
+   ],
+   "correct": 2
+  },
+  {
+   "question": "What is this terminal, really?",
+   "options": [
+    "A machine that files time",
+    "A toy storage",
+    "A tax office"
+   ],
+   "correct": 0
+  },
+  {
+   "question": "Why do the mascots stand guard?",
+   "options": [
+    "To sell tickets",
+    "To hold back what is below",
+    "To wait for passengers"
+   ],
+   "correct": 1
+  },
+  {
+   "question": "How many broken tapes lie in the seven layers?",
+   "options": [
+    "12",
+    "1",
+    "7"
+   ],
+   "correct": 2
+  }
+ ]
 }

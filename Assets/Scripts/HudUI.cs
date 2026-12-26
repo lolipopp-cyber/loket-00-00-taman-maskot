@@ -27,6 +27,11 @@ public class HudUI : MonoBehaviour
     RawImage tape;
     GameObject list;
     Text objective, nightCaption;
+    Text subtitle, speaker, lastWords, fileText, fileCount;
+    CanvasGroup subtitleGroup;
+    GameObject library;
+    int fileAt;
+    Slider voice;
     CanvasGroup fading, caughtChoices;
     float changedAt;
 
@@ -72,6 +77,9 @@ public class HudUI : MonoBehaviour
         BuildStory();
         BuildSettings();
         BuildHelp();
+        BuildReading();
+        BuildLibrary();
+        BuildSubtitle();
         errorText = Label(Root.transform, Vector2.zero, new Vector2(20f, 12f), new Vector2(900f, 90f), 15, UiKit.Blood, false, TextAnchor.LowerLeft);
     }
 
@@ -94,7 +102,7 @@ public class HudUI : MonoBehaviour
 
         // Time card: night, layer, noise and breath
         var card = Plate(root, TopLeft, new Vector2(18f, -14f), new Vector2(356f, 164f));
-        Label(card, TopLeft, new Vector2(22f, -16f), new Vector2(100f, 20f), 19, UiKit.Dim, true, TextAnchor.MiddleLeft).text = "M A L A M";
+        Label(card, TopLeft, new Vector2(22f, -16f), new Vector2(100f, 20f), 19, UiKit.Dim, true, TextAnchor.MiddleLeft).text = "S H I F T";
         card.name = "Card";
         nightCaption = card.GetComponentInChildren<Text>();
         night = Label(card, TopLeft, new Vector2(20f, -34f), new Vector2(220f, 54f), 58, UiKit.Paper, true, TextAnchor.MiddleLeft);
@@ -123,12 +131,12 @@ public class HudUI : MonoBehaviour
             stats[i] = Label(stock, TopLeft, new Vector2(44f + i * 76f, -17f), new Vector2(60f, 28f), 25, i == 0 ? UiKit.Amber : UiKit.Paper, true, TextAnchor.MiddleLeft);
         }
 
-        objective = Label(root, TopRight, new Vector2(GameInput.Touch || forceTouch ? -112f : -26f, -22f), new Vector2(520f, 30f), 22, UiKit.Bone, false, TextAnchor.MiddleRight);
+        objective = Label(root, TopRight, new Vector2(GameInput.Touch || forceTouch ? -112f : -26f, -22f), new Vector2(620f, 30f), 22, UiKit.Bone, false, TextAnchor.MiddleRight);
         UiKit.Image(UiKit.Rect("Objective Line", objective.transform, new Vector2(1f, 0f), new Vector2(0f, -8f), new Vector2(300f, 4f)), new Color(0.42f, 0.17f, 0.09f, 0.9f), UiKit.Sprite("rust_line"));
         // Subtitles stay below the middle, so they never cover the mascot's face.
-        notice = Label(root, Bottom, new Vector2(0f, 84f), new Vector2(560f, 80f), 22, UiKit.Paper, false, TextAnchor.LowerCenter);
+        notice = Label(root, Bottom, new Vector2(0f, 142f), new Vector2(640f, 80f), 21, UiKit.Bone, false, TextAnchor.LowerCenter);
         chaseText = Label(root, Top, new Vector2(0f, -30f), new Vector2(300f, 56f), 54, UiKit.Blood, true, TextAnchor.MiddleCenter).gameObject;
-        chaseText.GetComponent<Text>().text = "LARI!";
+        chaseText.GetComponent<Text>().text = "RUN!";
 
         var play = UiKit.Screen("Play Only", root);
         playOnly = play.gameObject;
@@ -155,6 +163,8 @@ public class HudUI : MonoBehaviour
         return text;
     }
 
+    const float MenuStep = 51f;
+
     void BuildMenu()
     {
         var root = AddScreen(GameState.Menu, 0f);
@@ -162,35 +172,37 @@ public class HudUI : MonoBehaviour
         for (int i = 0; i < 12; i++)
             UiKit.Image(UiKit.Fill("Shade", root, new Vector2(i * 0.05f, 0f), new Vector2((i + 1) * 0.05f, 1f)), new Color(0.01f, 0.01f, 0.01f, 0.86f * (1f - i / 12f)));
 
-        Label(root, TopLeft, new Vector2(62f, -34f), new Vector2(620f, 130f), 128, UiKit.Paper, true, TextAnchor.MiddleLeft).text = "LOKET <color=#D12117>00:00</color>";
-        Label(root, TopLeft, new Vector2(66f, -160f), new Vector2(560f, 30f), 23, UiKit.Dim, false, TextAnchor.MiddleLeft).text = "Taman Maskot. Shift malammu dimulai.";
+        Label(root, TopLeft, new Vector2(62f, -26f), new Vector2(900f, 112f), 108, UiKit.Paper, true, TextAnchor.MiddleLeft).text = "MIDNIGHT <color=#D12117>BOOTH</color>";
+        Label(root, TopLeft, new Vector2(66f, -132f), new Vector2(700f, 40f), 34, UiKit.Bone, true, TextAnchor.MiddleLeft).text = "T H E   M A S C O T   A R C H I V E";
+        Label(root, TopLeft, new Vector2(66f, -172f), new Vector2(560f, 26f), 19, UiKit.Dim, false, TextAnchor.MiddleLeft).text = "The park is closed. Your shift is not.";
 
-        var size = new Vector2(400f, 54f);
+        var size = new Vector2(440f, MenuStep - 3f);
         tickets = UiKit.Screen("Choices", root);
-        float y = -204f;
+        float y = -214f;
         Button Entry(string label, System.Action action)
         {
-            var button = UiKit.Choice(tickets, TopLeft, new Vector2(52f, y), size, label, action, 29, true);
-            y -= 58f;
+            var button = UiKit.Choice(tickets, TopLeft, new Vector2(52f, y), size, label, action, 27, true);
+            y -= MenuStep;
             return button;
         }
-        resume = Entry("LANJUTKAN", ContinueAny);
-        Entry("CERITA: TAMAN MASKOT", () => game.StartStory(true));
-        Entry("365 MALAM", () => game.NewGame(false, System.Environment.TickCount));
-        Entry("SPEEDRUN: 15 MALAM", () => game.NewGame(true, System.Environment.TickCount));
-        Entry("CARA BERMAIN", () => help.SetActive(true));
-        Entry("PENGATURAN", () => settings.SetActive(true));
-        if (!GameInput.Touch) Entry("PULANG", Application.Quit);
+        resume = Entry("CONTINUE", ContinueAny);
+        Entry("STORY: FIVE CHAPTERS", () => game.StartStory(true));
+        Entry("CAMPAIGN: 1,095 SHIFTS", () => game.NewGame(false, System.Environment.TickCount));
+        Entry("SPEEDRUN: 16 SHIFTS", () => game.NewGame(true, System.Environment.TickCount));
+        Entry("THE ARCHIVE", OpenLibrary);
+        Entry("HOW TO PLAY", () => help.SetActive(true));
+        Entry("SETTINGS", () => settings.SetActive(true));
+        if (!GameInput.Touch) Entry("QUIT", Application.Quit);
         Label(root, TopRight, new Vector2(-24f, -16f), new Vector2(200f, 24f), 16, UiKit.Dim, false, TextAnchor.UpperRight).text = "v" + Application.version;
         menuNotice = Label(root, new Vector2(1f, 0f), new Vector2(-30f, 20f), new Vector2(560f, 50f), 20, UiKit.Amber, false, TextAnchor.LowerRight);
     }
 
-    static bool CanContinue => TamanMission.HasSave || SaveShift.Exists;
+    static bool CanContinue => SaveSystem.Story.Started || SaveSystem.HasCampaign;
 
     /// <summary>The story comes first, because it is the shorter game.</summary>
     void ContinueAny()
     {
-        if (TamanMission.HasSave) game.StartStory(false);
+        if (SaveSystem.Story.Started) game.StartStory(false);
         else game.Continue();
     }
 
@@ -199,17 +211,17 @@ public class HudUI : MonoBehaviour
         var root = AddScreen(GameState.Video, 0f);
         tape = UiKit.Screen("Tape", root).gameObject.AddComponent<RawImage>();
         tape.raycastTarget = false;
-        UiKit.Choice(root, new Vector2(1f, 0f), new Vector2(-24f, 18f), new Vector2(170f, 50f), "LEWATI", () => game.mission.video.Stop(), 22);
+        UiKit.Choice(root, new Vector2(1f, 0f), new Vector2(-24f, 18f), new Vector2(170f, 50f), "SKIP", () => game.mission.video.Stop(), 22);
     }
 
     void BuildPause()
     {
         var root = AddScreen(GameState.Paused, 0.82f);
-        Label(root, Center, new Vector2(0f, 190f), new Vector2(700f, 110f), 104, UiKit.Paper, true, TextAnchor.MiddleCenter).text = "ISTIRAHAT";
+        Label(root, Center, new Vector2(0f, 190f), new Vector2(700f, 110f), 104, UiKit.Paper, true, TextAnchor.MiddleCenter).text = "PAUSED";
         var size = new Vector2(390f, 66f);
-        UiKit.Choice(root, Center, new Vector2(0f, 70f), size, "KEMBALI BEKERJA", () => game.SetPaused(false));
-        UiKit.Choice(root, Center, new Vector2(0f, -10f), size, "PENGATURAN", () => settings.SetActive(true));
-        UiKit.Choice(root, Center, new Vector2(0f, -90f), size, "MENU UTAMA", () => game.ToMenu());
+        UiKit.Choice(root, Center, new Vector2(0f, 70f), size, "BACK TO WORK", () => game.SetPaused(false));
+        UiKit.Choice(root, Center, new Vector2(0f, -10f), size, "SETTINGS", () => settings.SetActive(true));
+        UiKit.Choice(root, Center, new Vector2(0f, -90f), size, "MAIN MENU", () => game.ToMenu());
     }
 
     static readonly Vector2 CaughtAt = new Vector2(0f, 72f);
@@ -225,11 +237,13 @@ public class HudUI : MonoBehaviour
         caught = UiKit.Rect("Title", root, Bottom, CaughtAt, new Vector2(720f, 150f));
         caughtTitle = UiKit.Image(caught, Color.white, UiKit.Sprite("caught_title"));
 
+        lastWords = Label(root, Bottom, new Vector2(0f, 216f), new Vector2(980f, 64f), 25, UiKit.Bone, false, TextAnchor.LowerCenter);
+
         var choices = UiKit.Screen("Choices", root);
         caughtChoices = choices.gameObject.AddComponent<CanvasGroup>();
         var size = new Vector2(270f, 66f);
-        UiKit.Whisper(choices, Bottom, new Vector2(-155f, 16f), size, "U L A N G I", new Color(0.78f, 0.73f, 0.66f), () => game.Retry());
-        UiKit.Whisper(choices, Bottom, new Vector2(155f, 16f), size, "M E N U   U T A M A", new Color(0.60f, 0.20f, 0.16f), () => game.ToMenu());
+        UiKit.Whisper(choices, Bottom, new Vector2(-155f, 16f), size, "T R Y   A G A I N", new Color(0.78f, 0.73f, 0.66f), () => game.Retry());
+        UiKit.Whisper(choices, Bottom, new Vector2(155f, 16f), size, "M A I N   M E N U", new Color(0.60f, 0.20f, 0.16f), () => game.ToMenu());
     }
 
     /// <summary>The title comes out of the dark, trembles and settles. The choices follow.</summary>
@@ -242,6 +256,7 @@ public class HudUI : MonoBehaviour
         caught.anchoredPosition = CaughtAt + new Vector2(Mathf.PerlinNoise(t, 1.5f) - 0.5f, Mathf.PerlinNoise(t, 7.5f) - 0.5f) * 2f * tremble;
         caught.localScale = Vector3.one * Mathf.Lerp(1.07f, 1f, shown);
         caughtTitle.color = new Color(1f, 1f, 1f, shown);
+        lastWords.color = new Color(UiKit.Bone.r, UiKit.Bone.g, UiKit.Bone.b, Mathf.Clamp01((age - 0.9f) / 1.1f));
         caughtChoices.alpha = Mathf.Clamp01((age - 1.3f) / 0.8f);
         caughtChoices.blocksRaycasts = age > 1.4f;
     }
@@ -261,12 +276,12 @@ public class HudUI : MonoBehaviour
     {
         var root = AddScreen(GameState.Credits, 1f);
         screens[GameState.Ending] = root.gameObject;
-        // A paper form, stamped in red.
+        // A report on dark, burnt paper.
         var sheet = UiKit.Rect("Form", root, Center, new Vector2(0f, 46f), new Vector2(780f, 500f));
-        UiKit.Image(sheet, UiKit.Paper);
-        UiKit.Image(UiKit.Rect("Rule", sheet, Top, new Vector2(0f, -112f), new Vector2(700f, 3f)), UiKit.Ink);
+        UiKit.Image(UiKit.Fill("Smoke", sheet, new Vector2(-0.2f, -0.2f), new Vector2(1.2f, 1.2f)), new Color(0.16f, 0.07f, 0.05f, 0.55f), UiKit.Sprite("smoke"));
+        UiKit.Image(UiKit.Rect("Rule", sheet, Top, new Vector2(0f, -112f), new Vector2(700f, 5f)), new Color(0.42f, 0.17f, 0.09f, 0.9f), UiKit.Sprite("rust_line"));
         storyTitle = UiKit.Text(UiKit.Rect("Title", sheet, Top, new Vector2(0f, -22f), new Vector2(720f, 90f)), "", 76, UiKit.Blood, true);
-        storyBody = UiKit.Text(UiKit.Rect("Body", sheet, Top, new Vector2(0f, -132f), new Vector2(690f, 350f)), "", 23, UiKit.Ink, false, TextAnchor.UpperLeft);
+        storyBody = UiKit.Text(UiKit.Rect("Body", sheet, Top, new Vector2(0f, -132f), new Vector2(690f, 350f)), "", 23, UiKit.Bone, false, TextAnchor.UpperLeft);
         var button = UiKit.Choice(root, Bottom, new Vector2(0f, 38f), new Vector2(520f, 72f), "", LeaveStory);
         storyButton = button.GetComponentInChildren<Text>();
     }
@@ -285,18 +300,20 @@ public class HudUI : MonoBehaviour
         var panel = UiKit.Panel(root, new Vector2(800f, 520f));
         UiKit.Text(UiKit.Rect("Title", panel, Top, new Vector2(0f, -26f), new Vector2(700f, 70f)), heading, 60, UiKit.Paper, true);
         var target = screen;
-        UiKit.Choice(panel, Bottom, new Vector2(0f, 30f), new Vector2(280f, 62f), "TUTUP", () => target.SetActive(false));
+        UiKit.Choice(panel, Bottom, new Vector2(0f, 30f), new Vector2(280f, 62f), "CLOSE", () => target.SetActive(false));
         screen.SetActive(false);
         return panel;
     }
 
     void BuildSettings()
     {
-        var panel = Popup("PENGATURAN", out settings);
-        sensitivity = Row(panel, 0, "Sensitivitas", 0.3f, 6f, v => { game.Sensitivity = v; PlayerPrefs.SetFloat("sensitivity", v); });
+        var panel = Popup("SETTINGS", out settings);
+        sensitivity = Row(panel, 0, "Sensitivity", 0.3f, 6f, v => { game.Sensitivity = v; PlayerPrefs.SetFloat("sensitivity", v); });
         volume = Row(panel, 1, "Volume", 0f, 1f, v => { AudioListener.volume = v; PlayerPrefs.SetFloat("volume", v); });
-        music = Row(panel, 2, "Musik", 0f, 1f, v => { game.sound.musicVolume = v; PlayerPrefs.SetFloat("music", v); });
-        flash = Row(panel, 3, "Kilat cahaya", 0f, 1f, v => JumpscareController.Flash = v);
+        music = Row(panel, 2, "Music", 0f, 1f, v => { game.sound.musicVolume = v; PlayerPrefs.SetFloat("music", v); });
+        flash = Row(panel, 3, "Light flashes", 0f, 1f, v => JumpscareController.Flash = v);
+        voice = Row(panel, 4, "Voices", 0f, 1f, v => game.voice.Volume = v);
+        voice.SetValueWithoutNotify(game.voice.Volume);
         sensitivity.SetValueWithoutNotify(game.Sensitivity);
         volume.SetValueWithoutNotify(AudioListener.volume);
         music.SetValueWithoutNotify(game.sound.musicVolume);
@@ -305,20 +322,82 @@ public class HudUI : MonoBehaviour
 
     static Slider Row(Transform panel, int row, string label, float min, float max, System.Action<float> change)
     {
-        float y = -135f - row * 82f;
+        float y = -112f - row * 62f;
         UiKit.Text(UiKit.Rect("Label", panel, TopLeft, new Vector2(70f, y), new Vector2(230f, 48f)), label, 26, UiKit.Paper, false, TextAnchor.MiddleLeft);
         return UiKit.Slider(panel, TopLeft, new Vector2(300f, y), 420f, min, max, change);
     }
 
     void BuildHelp()
     {
-        var panel = Popup("CARA BERMAIN", out help);
+        var panel = Popup("HOW TO PLAY", out help);
         string controls = GameInput.Touch
-            ? "Geser kiri layar: bergerak. Geser kanan: melihat.\nLARI cepat tapi berisik. JONGKOK pelan tapi senyap. LOMPAT melewati palang.\nTangan menyala saat ada yang bisa dipakai."
-            : "WASD bergerak, mouse melihat, E memakai benda.\nShift lari (berisik), Ctrl atau C jongkok (senyap).\nSpasi lompat, F senter, Esc istirahat.";
-        UiKit.Text(UiKit.Rect("Body", panel, Top, new Vector2(0f, -118f), new Vector2(680f, 300f)), controls +
-            "\n\nCERITA: tarik 3 tuas daya. Awasi patung petugas: ia bergerak saat tidak dilihat.\n365 MALAM: selesaikan terminal, lalu cari pintu keluar. Catat bip TOA malam pertama.\nJika dikejar, putuskan pandangan dan masuk loker.",
+            ? "Slide on the left: move. Slide on the right: look.\nRUN is fast but loud. CROUCH is slow but silent. JUMP over the barriers.\nThe hand lights up when something can be used."
+            : "WASD to move, mouse to look, E to use.\nShift to run (loud), Ctrl or C to crouch (silent).\nSpace to jump, F for the torch, Esc to pause.";
+        UiKit.Text(UiKit.Rect("Body", panel, Top, new Vector2(0f, -106f), new Vector2(690f, 320f)), controls +
+            "\n\nSTORY: work through five sectors. The staff statues move when nobody looks at them.\nCAMPAIGN: close all terminals, then find the exit. Write down the beeps of the first shift. A secret file lies in every seventh shift.\nIf something hunts you, break its line of sight and hide in a locker. When the alarm sounds, only running helps.",
             23, UiKit.Paper, false, TextAnchor.UpperLeft);
+    }
+
+    /// <summary>One secret file, found in the campaign.</summary>
+    void BuildReading()
+    {
+        var root = AddScreen(GameState.Reading, 0.72f);
+        var sheet = UiKit.Rect("File", root, Center, new Vector2(0f, 30f), new Vector2(720f, 380f));
+        UiKit.Image(UiKit.Fill("Smoke", sheet, new Vector2(-0.2f, -0.25f), new Vector2(1.2f, 1.25f)), new Color(0.14f, 0.08f, 0.05f, 0.8f), UiKit.Sprite("smoke"));
+        fileText = Label(sheet, Center, Vector2.zero, new Vector2(640f, 320f), 27, UiKit.Paper, false, TextAnchor.MiddleCenter);
+        UiKit.Choice(root, Bottom, new Vector2(0f, 60f), new Vector2(300f, 62f), "PUT IT AWAY", () => game.CloseFile());
+    }
+
+    /// <summary>All files that were found, from the main menu.</summary>
+    void BuildLibrary()
+    {
+        var panel = Popup("THE ARCHIVE", out library);
+        fileCount = UiKit.Text(UiKit.Rect("Count", panel, Top, new Vector2(0f, -94f), new Vector2(700f, 30f)), "", 20, UiKit.Dim);
+        libraryText = UiKit.Text(UiKit.Rect("Body", panel, Top, new Vector2(0f, -140f), new Vector2(640f, 250f)), "", 25, UiKit.Paper);
+        UiKit.Choice(panel, Vector2.zero, new Vector2(40f, 30f), new Vector2(180f, 62f), "BACK", () => Turn(-1), 26);
+        UiKit.Choice(panel, new Vector2(1f, 0f), new Vector2(-40f, 30f), new Vector2(180f, 62f), "NEXT", () => Turn(1), 26);
+    }
+
+    Text libraryText;
+
+    void OpenLibrary()
+    {
+        library.SetActive(true);
+        fileAt = Mathf.Max(0, SaveSystem.Current.archives.Count - 1);
+        Turn(0);
+    }
+
+    void Turn(int by)
+    {
+        var found = SaveSystem.Current.archives;
+        fileCount.text = found.Count + " of " + game.archives.Length + " secret files found";
+        if (found.Count == 0) { libraryText.text = "The shelves are empty.\n\nEvery seventh shift of the campaign hides one file."; return; }
+        fileAt = (fileAt + by + found.Count) % found.Count;
+        libraryText.text = "FILE " + found[fileAt] + "\n\n" + game.archives[found[fileAt] - 1];
+    }
+
+    /// <summary>Who speaks, and what. A soft dark band keeps the words readable on every picture.</summary>
+    void BuildSubtitle()
+    {
+        var box = UiKit.Rect("Subtitle", Root.transform, Bottom, new Vector2(0f, 34f), new Vector2(860f, 92f));
+        subtitleGroup = box.gameObject.AddComponent<CanvasGroup>();
+        subtitleGroup.blocksRaycasts = false;
+        UiKit.Image(UiKit.Fill("Shade", box, new Vector2(-0.12f, -0.35f), new Vector2(1.12f, 1.3f)), new Color(0f, 0f, 0f, 0.72f), UiKit.Sprite("smoke"));
+        speaker = Label(box, Top, new Vector2(0f, 0f), new Vector2(860f, 24f), 17, UiKit.Blood, true, TextAnchor.MiddleCenter);
+        subtitle = Label(box, Top, new Vector2(0f, -24f), new Vector2(860f, 66f), 25, UiKit.Paper, false, TextAnchor.UpperCenter);
+    }
+
+    void RefreshSubtitle(GameState state)
+    {
+        bool shown = game.voice.Subtitle != "" && state != GameState.Caught && state != GameState.Video && state != GameState.Paused && state != GameState.Menu;
+        if (shown)
+        {
+            subtitle.text = game.voice.Subtitle;
+            speaker.text = game.voice.Current.speaker;
+            speaker.color = game.voice.Current.speaker == "THE DIRECTOR" ? UiKit.Amber : UiKit.Blood;
+        }
+        float fade = Application.isPlaying ? Time.unscaledDeltaTime * 5f : 1f;
+        subtitleGroup.alpha = Mathf.MoveTowards(subtitleGroup.alpha, shown ? 1f : 0f, fade);
     }
 
     void BuildPuzzle()
@@ -333,15 +412,15 @@ public class HudUI : MonoBehaviour
         mirror.rectTransform.pivot = Center;
         mirror.rectTransform.anchoredPosition = new Vector2(312f, -262f);
         mirror.rectTransform.localScale = new Vector3(1f, -1f, 1f);
-        replay = UiKit.Choice(panel, TopLeft, new Vector2(192f, -225f), new Vector2(240f, 60f), "PUTAR ULANG", PlayTape, 26).gameObject;
-        UiKit.Choice(panel, Vector2.zero, new Vector2(52f, 40f), new Vector2(200f, 60f), "TUTUP", Close, 26);
+        replay = UiKit.Choice(panel, TopLeft, new Vector2(192f, -225f), new Vector2(240f, 60f), "PLAY AGAIN", PlayTape, 26).gameObject;
+        UiKit.Choice(panel, Vector2.zero, new Vector2(52f, 40f), new Vector2(200f, 60f), "CLOSE", Close, 26);
 
         // Number pad
         var pad = UiKit.Rect("Keypad", panel, TopRight, new Vector2(-48f, -46f), new Vector2(330f, 448f));
         keypad = pad.gameObject;
         for (int i = 0; i < 12; i++)
         {
-            string label = i < 9 ? (i + 1).ToString() : i == 9 ? "HAPUS" : i == 10 ? "0" : "KIRIM";
+            string label = i < 9 ? (i + 1).ToString() : i == 9 ? "DEL" : i == 10 ? "0" : "ENTER";
             var color = i == 9 ? UiKit.Dim : i == 11 ? UiKit.Amber : UiKit.Paper;
             UiKit.Key(pad, new Vector2(i % 3 * 112f, -(i / 3) * 113f), new Vector2(104f, 105f), label, color, () => Press(label));
         }
@@ -364,7 +443,7 @@ public class HudUI : MonoBehaviour
         var bar = UiKit.Rect("Signal", tuner, Top, new Vector2(0f, -182f), new Vector2(660f, 14f));
         UiKit.Image(bar, Color.black);
         signal = UiKit.Image(UiKit.Fill("Value", bar, Vector2.zero, Vector2.one), Color.green);
-        UiKit.Choice(tuner, Top, new Vector2(0f, -222f), new Vector2(340f, 66f), "KUNCI SINYAL", () => game.Submit(Radio()));
+        UiKit.Choice(tuner, Top, new Vector2(0f, -222f), new Vector2(340f, 66f), "LOCK THE SIGNAL", () => game.Submit(Radio()));
     }
 
     // -------------------------------------------------------------- refresh
@@ -387,12 +466,13 @@ public class HudUI : MonoBehaviour
             }
             settings.SetActive(false);
             help.SetActive(false);
-            hud.SetActive(state == GameState.Playing || state == GameState.Puzzle);
+            library.SetActive(false);
+            hud.SetActive(state == GameState.Playing || state == GameState.Puzzle || state == GameState.Reading);
             playOnly.SetActive(state == GameState.Playing);
             if (touch != null) touch.gameObject.SetActive(state == GameState.Playing);
             resume.gameObject.SetActive(CanContinue);
             // Without a save the first entry is hidden, so the list moves up.
-            tickets.anchoredPosition = new Vector2(0f, CanContinue ? 0f : 58f);
+            tickets.anchoredPosition = new Vector2(0f, CanContinue ? 0f : MenuStep);
             if (state == GameState.Video)
             {
                 tape.texture = game.mission.video.Picture;
@@ -400,6 +480,8 @@ public class HudUI : MonoBehaviour
             }
             if (state == GameState.VoiceCode) OpenVoiceCode();
             if (state == GameState.Credits || state == GameState.Ending) WriteStory();
+            if (state == GameState.Reading) fileText.text = game.OpenFile;
+            if (state == GameState.Caught) lastWords.text = game.LastWords == null ? "" : "\u201C" + game.LastWords.text + "\u201D\n<size=17><color=#D12117>" + game.LastWords.speaker + "</color></size>";
         }
         float age = Application.isPlaying ? Time.unscaledTime - changedAt : 9f; // editor pictures skip the animation
         if (fading != null) fading.alpha = Mathf.Clamp01(age / (state == GameState.Caught ? 0.5f : 0.3f));
@@ -409,6 +491,7 @@ public class HudUI : MonoBehaviour
             shown = game.Active;
             if (shown != null) OpenPuzzle(shown.puzzle);
         }
+        RefreshSubtitle(state);
         menuNotice.text = game.Notice;
         if (hud.activeSelf) RefreshHud();
         if (state == GameState.Puzzle || state == GameState.VoiceCode) RefreshPuzzle();
@@ -424,15 +507,15 @@ public class HudUI : MonoBehaviour
         objective.gameObject.SetActive(story);
         if (story)
         {
-            nightCaption.text = "D A Y A";
-            night.text = game.mission.LeverCount + "<size=24> / 3 TUAS</size>";
-            layer.text = game.mission.HasTape ? "Pita VHS" : "";
+            nightCaption.text = "C H A P T E R";
+            night.text = game.mission.Chapter + "<size=24> / 5</size>";
+            layer.text = StoryPlan.Chapters[game.mission.Chapter - 1].Replace(" & ", "\n& ") + (game.mission.HasTape ? "\n+ Tape" : "");
             objective.text = game.mission.Objective;
         }
         else ShowNight();
         void ShowNight()
         {
-            night.text = game.shift.currentShift + "<size=24> / 365</size>";
+            night.text = game.shift.currentShift.ToString("N0", CultureInfo.InvariantCulture) + "<size=24> / 1,095</size>";
             layer.text = game.Layer.name.Replace(" (", "\n(").Replace(" & ", "\n& ") + (game.level.fuseBox != null ? "\n" + game.level.fuseBox.Progress : "");
         stats[0].text = game.Remaining.ToString();
         stats[1].text = game.save.CapCount + "<size=17>/12</size>";
@@ -456,8 +539,8 @@ public class HudUI : MonoBehaviour
         chaseText.SetActive(chased);
         if (chased) chaseText.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(Time.time * 31f) * 2.5f);
 
-        string text = p.Hidden != null ? "Bersembunyi. [E] Keluar" : p.Target != null ? p.Target.Prompt : "";
-        if (GameInput.Touch) text = text.Replace("[Tahan E]", "Tahan:").Replace("[E] ", "");
+        string text = p.Hidden != null ? "Hidden. [E] Leave" : p.Target != null ? p.Target.Prompt : "";
+        if (GameInput.Touch) text = text.Replace("[Hold E]", "Hold:").Replace("[E] ", "");
         prompt.text = text;
         crosshair.localScale = Vector3.one * (p.Target != null ? 1.8f : 1f);
         hold.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(p.HoldProgress), 1f);
@@ -469,24 +552,24 @@ public class HudUI : MonoBehaviour
         var save = game.save;
         if (game.State == GameState.Credits)
         {
-            storyTitle.text = "TAMAT?";
-            storyBody.text = "FORMULIR KEBERATAN No. " + game.shift.currentShift + "/365\n\nPemohon   : Penjaga Loket\nPerihal   : Permintaan pulang\nStatus    : DITOLAK\n\n" +
-                             "Alasan: berkas shift belum lengkap.\nSilakan kembali ke antrean.";
-            storyButton.text = "TANDA TANGAN, KEMBALI BEKERJA";
+            storyTitle.text = "THE END?";
+            storyBody.text = "FORM OF OBJECTION No. " + game.shift.currentShift + " / 1095\n\nApplicant   : Night Clerk\nSubject       : Permission to go home\nStatus         : DENIED\n\n" +
+                             "Reason: the shift files are not complete.\nPlease return to the queue.";
+            storyButton.text = "SIGN AND GO BACK TO WORK";
             return;
         }
-        storyButton.text = "MENU UTAMA";
+        storyButton.text = "MAIN MENU";
         if (game.mission != null)
         {
-            storyTitle.text = "SHIFT BERAKHIR";
-            storyBody.text = "LAPORAN SHIFT, TAMAN MASKOT\n\nPetugas   : selamat\nListrik   : menyala\nManekin   : kurang satu\n\n" +
-                             "Di luar sudah pagi. Seragammu masih bersih.\nDi kaca gerbang, topi pantulanmu miring ke arah yang salah.";
+            storyTitle.text = "SHIFT OVER";
+            storyBody.text = "FINAL REPORT, THE MASCOT ARCHIVE\n\nClerk              : alive\nThe core         : silent\nThe Prototype : not found\n\n" +
+                             "It is morning outside. Your uniform is still clean.\nIn the glass of the gate, your reflection smiles a moment before you do.\n\nThe campaign of 1,095 shifts is waiting for you.";
             return;
         }
-        storyTitle.text = game.TrueEnding ? "JAM BERHENTI" : "KEBERATAN DITOLAK";
+        storyTitle.text = game.TrueEnding ? "THE CLOCK STOPS" : "OBJECTION DENIED";
         storyBody.text = game.TrueEnding
-            ? "Dua belas cap, tujuh pita, satu suara.\nJam berhenti di -00:00.\n\nPara maskot tidak pernah mengejarmu untuk memangsa. Mereka penjaga. Mereka menahan sesuatu yang jauh lebih besar di dasar loket.\n\nSekarang kamu yang memegang kuncinya."
-            : "Cap Musim    : " + save.CapCount + "/12\nPita Rusak   : " + save.TapeCount + "/7\nKode Suara   : harus cocok dengan malam pertama\n\nBerkas belum lengkap. Jam mundur lagi ke 00:00.\n\nItem yang kamu miliki tetap tersimpan. Pilih Lanjutkan Shift untuk mencari sisanya.";
+            ? "Twelve seals, seven tapes, one voice.\nThe clock stops at -00:00.\n\nThe mascots never hunted you for food. They were guards. They held back something far larger, at the bottom of the booth.\n\nNow you hold the key."
+            : "Season Seals  : " + save.CapCount + "/12\nBroken Tapes  : " + save.TapeCount + "/7\nVoice Code      : must match the first shift\n\nThe files are not complete. The clock runs back to 00:00.\n\nWhat you have found stays with you. Choose Continue to search for the rest.";
     }
 
     // --------------------------------------------------------------- puzzle
@@ -516,7 +599,7 @@ public class HudUI : MonoBehaviour
     void OpenVoiceCode()
     {
         input = "";
-        puzzleText.text = "SIDANG LOKET -00:00\n\nSebutkan Kode Suara dari malam pertama. Empat angka.";
+        puzzleText.text = "THE HEARING AT -00:00\n\nSay the voice code of the first shift. Four numbers.";
         puzzleText.rectTransform.sizeDelta = new Vector2(520f, 170f);
         keypad.SetActive(true);
         display.gameObject.SetActive(true);
@@ -541,8 +624,8 @@ public class HudUI : MonoBehaviour
     void Press(string key)
     {
         if (TapePlaying) return;
-        if (key == "HAPUS") input = input.Length > 0 ? input.Substring(0, input.Length - 1) : "";
-        else if (key != "KIRIM") { if (input.Length < Length) input += key; }
+        if (key == "DEL") input = input.Length > 0 ? input.Substring(0, input.Length - 1) : "";
+        else if (key != "ENTER") { if (input.Length < Length) input += key; }
         else if (input.Length == Length)
         {
             string answer = input;
@@ -581,8 +664,8 @@ public class HudUI : MonoBehaviour
         foreach (char c in Input.inputString)
         {
             if (char.IsDigit(c)) Press(c.ToString());
-            else if (c == '\b') Press("HAPUS");
-            else if (c == '\n' || c == '\r') { Press("KIRIM"); return; }
+            else if (c == '\b') Press("DEL");
+            else if (c == '\n' || c == '\r') { Press("ENTER"); return; }
         }
     }
 }

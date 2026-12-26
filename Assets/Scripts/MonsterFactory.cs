@@ -22,7 +22,9 @@ public static class MonsterFactory
         {
             // The clips move the bones, so nothing may be put between them.
             m.head = bones["Head"];
-            m.motion = new MascotAnimator(animator);
+            m.motion = new MascotAnimator(animator, kind == "Bubu" ? 1f : 1.2f);
+            // The corridors are three metres high.
+            if (kind == "Prototype") root.localScale = Vector3.one * 0.74f;
             return m;
         }
         m.head = Pivot(bones, "Head", root, root);

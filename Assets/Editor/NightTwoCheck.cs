@@ -11,8 +11,8 @@ public static partial class ArtStudio
 {
     static GameDirector OpenGame(string key)
     {
-        SaveShift.Key = key;
-        SaveShift.Delete();
+        SaveSystem.FileName = key + ".json";
+        SaveSystem.Delete();
         EditorSceneManager.OpenScene("Assets/Scenes/Main.unity");
         var game = Object.FindFirstObjectByType<GameDirector>();
         Call(game.player, "Awake");
@@ -63,13 +63,13 @@ public static partial class ArtStudio
             SolveTerminals(game);
             game.UseExit();
             Expect(game.shift.currentShift == 2 && game.level.fuseBox != null, "night 1 leads to night 2 with the panel");
-            Expect(PlayerPrefs.HasKey("check-save") && SaveShift.Read().shift == 2, "PlayerPrefs holds night 2");
+            Expect(System.IO.File.Exists(SaveSystem.FilePath) && SaveSystem.Current.campaign.shift == 2, "the JSON file holds night 2");
             game = Reopen();
             game.Continue();
             Expect(game.shift.currentShift == 2 && game.save.runSeed == 4321 && game.level.fuseBox.fuses.Count == 3, "LANJUTKAN loads night 2");
 
             CheckFuses(game);
-            Expect(game.shift.currentShift == 3 && SaveShift.Read().shift == 3 && game.level.fuseBox == null, "night 2 leads to night 3");
+            Expect(game.shift.currentShift == 3 && SaveSystem.Current.campaign.shift == 3 && game.level.fuseBox == null, "night 2 leads to night 3");
 
             game.NewGame(true, 4321);
             SolveTerminals(game);
@@ -104,7 +104,7 @@ public static partial class ArtStudio
             }
             Expect(spots > 0, "25 layouts, " + spots + " hiding places, every object can be used");
         }
-        finally { SaveShift.Delete(); }
+        finally { SaveSystem.Delete(); }
         EditorSceneManager.OpenScene("Assets/Scenes/Main.unity");
         Debug.Log("NightTwo ALL OK");
     }
@@ -327,7 +327,7 @@ public static partial class ArtStudio
             game.player.cam.transform.LookAt(ride.position + Vector3.up * (label == "RideCar" ? 0.5f : 1.2f));
             Shot(ui, game, "n2_" + label);
         }
-        SaveShift.Delete();
+        SaveSystem.Delete();
         Debug.Log("ArtStudio night two done");
     }
 

@@ -20,15 +20,15 @@ public class PuzzleTerminal : Interactable
 
     public override float HoldTime => puzzle.kind == "lever" ? 0.6f : 0f;
 
-    public override string Verb => solved || corrupt ? "" : puzzle.kind == "lever" ? "TAHAN" : "BUKA";
+    public override string Verb => solved || corrupt ? "" : puzzle.kind == "lever" ? "HOLD" : "OPEN";
 
     public override string Prompt
     {
         get
         {
-            if (solved) return "Selesai";
-            if (corrupt) return "CHECKPOINT CORRUPT";
-            return puzzle.kind == "lever" ? "[Tahan E] Tarik tuas" : "[E] Buka terminal";
+            if (solved) return "Closed";
+            if (corrupt) return "CHECKPOINT CORRUPTED";
+            return puzzle.kind == "lever" ? "[Hold E] Pull the lever" : "[E] Open the terminal";
         }
     }
 
@@ -42,12 +42,12 @@ public class PuzzleTerminal : Interactable
 
 public class Pickup : Interactable
 {
-    public bool isTape;
+    public bool isTape, isArchive;
     public int index;
 
-    public override string Verb => "AMBIL";
-    public override string Prompt => "[E] Ambil " + Label;
-    public string Label => (isTape ? "Pita Rusak " : "Cap Musim ") + (index + 1);
+    public override string Verb => "TAKE";
+    public override string Prompt => "[E] Take " + Label;
+    public string Label => isArchive ? "Secret File " + index : (isTape ? "Broken Tape " : "Season Seal ") + (index + 1);
 
     public override void Interact(GameDirector game)
     {
@@ -66,8 +66,8 @@ public class ExitDoor : Interactable
     public GameDirector director;
     public Renderer lamp;
 
-    public override string Verb => director.ExitReady ? "KELUAR" : "";
-    public override string Prompt => director.ExitReady ? "[E] Tutup shift" : "Terkunci: " + director.ExitNeeds;
+    public override string Verb => director.ExitReady ? "LEAVE" : "";
+    public override string Prompt => director.ExitReady ? "[E] Close the shift" : "Locked: " + director.ExitNeeds;
     public override void Interact(GameDirector game) => game.UseExit();
     public void SetOpen() => lamp.sharedMaterial = Shapes.Mat(Color.green, 0.5f, 4f);
 }

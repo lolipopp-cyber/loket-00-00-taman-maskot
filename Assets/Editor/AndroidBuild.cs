@@ -18,7 +18,7 @@ public static class AndroidBuild
 #endif
     }
 
-    [MenuItem("Loket/Build Android APK")]
+    [MenuItem("Midnight Booth/Build the Android APK")]
     public static void Run()
     {
         ProjectSetup.SetupPlayer();
@@ -46,7 +46,7 @@ public static class AndroidBuild
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
         {
             scenes = new[] { "Assets/Scenes/Main.unity", MapSetup.ScenePath },
-            locationPathName = "Build/Android/Loket-00-00-Taman-Maskot-Android.apk",
+            locationPathName = "Build/Android/Midnight-Booth-Android.apk",
             target = BuildTarget.Android,
             targetGroup = BuildTargetGroup.Android
         });

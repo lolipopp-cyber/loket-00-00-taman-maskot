@@ -186,7 +186,7 @@ public class Level : MonoBehaviour
             if (Free(c) && reserved.Add(c)) return c;
         }
         foreach (var c in Cells) if (Free(c) && reserved.Add(c)) return c;
-        throw new System.InvalidOperationException("Tidak ada sel kosong");
+        throw new System.InvalidOperationException("There is no empty cell");
     }
 
     /// <summary>Creates an object that stands against a wall and faces the room.</summary>
@@ -259,6 +259,27 @@ public class Level : MonoBehaviour
         int season = ShiftData.SeasonIndex(shift);
         if ((game.save.caps & (1 << season)) == 0) AddPickup(false, season);
         if ((game.save.tapes & (1 << layerIndex)) == 0) AddPickup(true, layerIndex);
+        int week = ShiftData.ArchiveWeek(shift);
+        if (week > 0) AddArchive(week);
+    }
+
+    /// <summary>A folder with one secret file. It lies there again until the shift is over, but it counts once.</summary>
+    void AddArchive(int week)
+    {
+        var c = TakeCell(Cells.Count / 2, Cells.Count);
+        var item = new GameObject("Archive").AddComponent<Pickup>();
+        item.cell = c;
+        item.isArchive = true;
+        item.index = week;
+        item.transform.SetParent(transform, false);
+        item.transform.position = Center(c) + Vector3.up * 0.9f;
+        var trigger = item.gameObject.AddComponent<SphereCollider>();
+        trigger.isTrigger = true;
+        trigger.radius = 0.4f;
+        var paper = Shapes.Mat(new Color(0.62f, 0.50f, 0.30f), 0.2f, 0.5f);
+        for (int i = 0; i < 3; i++)
+            Shapes.Part(PrimitiveType.Cube, item.transform, new Vector3(i * 0.012f, i * 0.008f, i * 0.018f), new Vector3(0.26f, 0.36f, 0.008f), i == 1 ? Shapes.Mat(new Color(0.85f, 0.82f, 0.74f), 0.1f, 0.4f) : paper, false, new Vector3(0f, 0f, i * 3f));
+        pickups.Add(item);
     }
 
     void AddPickup(bool tape, int index)
@@ -331,7 +352,7 @@ public class Level : MonoBehaviour
     Vector2Int TakeWallCell(System.Random random, int from)
     {
         var free = Cells.FindAll(c => Cells.IndexOf(c) >= from && Free(c));
-        if (free.Count == 0) throw new System.InvalidOperationException("Tidak ada sel berdinding");
+        if (free.Count == 0) throw new System.InvalidOperationException("There is no cell with a wall");
         var pick = free[random.Next(free.Count)];
         reserved.Add(pick);
         return pick;
@@ -425,7 +446,7 @@ public class Level : MonoBehaviour
             game.player.slowUntil = Time.time + 3f;
             game.shift.AddNoise(30f);
             game.sound.Play("stamp");
-            game.Message("Kamu menginjak cap tinta!");
+            game.Message("You stepped into the ink!");
         }
     }
 

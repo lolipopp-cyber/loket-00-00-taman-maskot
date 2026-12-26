@@ -9,6 +9,8 @@ public interface IHunter
     Transform Head { get; }
     /// <summary>From the middle of the head to the front of the face.</summary>
     float FaceDepth { get; }
+    /// <summary>The speaker of its lines in voice.json.</summary>
+    string VoiceName { get; }
     bool SeesPlayer { get; }
     float DistanceTo(PlayerController player);
     void RememberPlayer();
@@ -16,7 +18,7 @@ public interface IHunter
     void HoldFace(Vector3 point, Quaternion rotation);
 }
 
-/// <summary>Shared part of the two monsters on the big map: NavMesh movement, sight and the catch.</summary>
+/// <summary>Shared part of the monsters on the big map: NavMesh movement, sight and the catch.</summary>
 [RequireComponent(typeof(NavMeshAgent))]
 public abstract class MapHunter : MonoBehaviour, IHunter
 {
@@ -34,6 +36,7 @@ public abstract class MapHunter : MonoBehaviour, IHunter
     public Transform Body => transform;
     public Transform Head => head;
     public abstract float FaceDepth { get; }
+    public abstract string VoiceName { get; }
     public bool SeesPlayer => Time.time - seenAt < 0.8f || CanSee(17f, 70f);
     protected PlayerController Player => game.player;
 
@@ -56,11 +59,11 @@ public abstract class MapHunter : MonoBehaviour, IHunter
         var body = Instantiate(Resources.Load<GameObject>("Mascots/" + model), root.transform, false);
         foreach (var skin in body.GetComponentsInChildren<SkinnedMeshRenderer>()) skin.updateWhenOffscreen = true;
         foreach (var bone in body.GetComponentsInChildren<Transform>()) if (bone.name == "Head") hunter.head = bone;
-        hunter.Setup(body.GetComponentInChildren<Animator>());
+        hunter.Setup(model, body.GetComponentInChildren<Animator>());
         return hunter;
     }
 
-    protected abstract void Setup(Animator animator);
+    protected abstract void Setup(string model, Animator animator);
     protected abstract void Think(float distance, bool sees);
     /// <summary>Called every frame while the game stands still.</summary>
     protected virtual void Rest() { }
@@ -116,6 +119,13 @@ public abstract class MapHunter : MonoBehaviour, IHunter
         agent.SetDestination(goal);
     }
 
+    protected void Face(Vector3 point, float degreesPerSecond)
+    {
+        Vector3 to = point - transform.position;
+        to.y = 0f;
+        if (to.sqrMagnitude > 0.1f) transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(to), degreesPerSecond * Time.deltaTime);
+    }
+
     protected bool Arrived => !agent.pathPending && agent.remainingDistance < 0.6f;
 
     protected void Stop()
@@ -151,21 +161,52 @@ public abstract class MapHunter : MonoBehaviour, IHunter
     }
 }
 
-/// <summary>Bubu patrols the factory. It walks to every noise and chases what it sees.</summary>
-public class BubuHunter : MapHunter
+/// <summary>How one of the patrolling monsters moves.</summary>
+public class HunterStats
 {
-    const float LimpSpeed = 1.4f, CheckSpeed = 2.6f, RunSpeed = 4.3f;
+    public string voice, cry;
+    public float limp, check, run, rush, face, stride, sight, forget;
+    public bool heavy;
+}
+
+/// <summary>
+/// Bubu, the Crawler, the Warden and the Prototype: each one walks its sector, looks after every noise
+/// and chases what it sees. In a finale it never gives up.
+/// </summary>
+public class PatrolHunter : MapHunter
+{
+    static readonly Dictionary<string, HunterStats> All = new Dictionary<string, HunterStats>
+    {
+        ["Bubu"] = new HunterStats { voice = "bubu", cry = "toa", limp = 1.4f, check = 2.6f, run = 4.3f, rush = 4.9f, face = 0.40f, stride = 1f, sight = 17f, forget = 5f },
+        ["Crawler"] = new HunterStats { voice = "crawler", cry = "mimic_scream", limp = 1.9f, check = 3.2f, run = 4.6f, rush = 5.0f, face = 0.42f, stride = 1.25f, sight = 15f, forget = 5f },
+        ["Warden"] = new HunterStats { voice = "warden", cry = "growl", limp = 1.3f, check = 2.4f, run = 4.2f, rush = 4.9f, face = 0.52f, stride = 1.1f, sight = 20f, forget = 6f, heavy = true },
+        ["Prototype"] = new HunterStats { voice = "prototype", cry = "scream", limp = 1.7f, check = 2.9f, run = 4.7f, rush = 4.9f, face = 0.56f, stride = 1.5f, sight = 22f, forget = 6f, heavy = true },
+    };
 
     MascotAnimator motion;
+    HunterStats stats;
     Vector3? check;
-    float lookUntil, dragAt;
+    float lookUntil, stepAt, revealUntil, talkAt, litFor;
+    bool endless;
 
-    public override float FaceDepth => 0.40f;
+    public override float FaceDepth => stats.face;
+    public override string VoiceName => stats.voice;
     public bool Checking => check.HasValue;
+    public bool Revealing => Time.time < revealUntil;
 
-    public static BubuHunter Create(TamanMission mission, Vector3 position) => Create<BubuHunter>(mission, "Bubu", position, 0f);
+    public static PatrolHunter Create(TamanMission mission, string model, Vector3 position, float yaw)
+    {
+        var hunter = Create<PatrolHunter>(mission, model, position, yaw);
+        if (hunter.stats.heavy) hunter.agent.radius = 0.55f;
+        return hunter;
+    }
 
-    protected override void Setup(Animator animator) => motion = new MascotAnimator(animator);
+    protected override void Setup(string model, Animator animator)
+    {
+        stats = All[model];
+        motion = new MascotAnimator(animator, stats.stride);
+    }
+
     protected override void Rest() => motion.Move(0f, Hunting);
 
     public void Investigate(Vector3 place)
@@ -175,47 +216,111 @@ public class BubuHunter : MapHunter
         lookUntil = 0f;
     }
 
+    /// <summary>The finale: it knows where the player is and does not lose the trail.</summary>
+    public void Unleash()
+    {
+        endless = true;
+        Hunt();
+    }
+
+    void Hunt()
+    {
+        Hunting = true;
+        check = null;
+        litFor = 0f;
+        revealUntil = Time.time + (endless ? MascotAnimator.RevealTime : MascotAnimator.RevealTime * 0.6f);
+        if (agent.isOnNavMesh) Stop();
+        motion.Show();
+        game.sound.PlayAt(stats.cry, transform.position + Vector3.up * 1.6f);
+        game.voice.Cue(stats.voice, "chase", true);
+    }
+
     protected override void Think(float distance, bool sees)
     {
-        if (sees && !Hunting)
+        if (sees && !Hunting) Hunt();
+        if (Revealing)
         {
-            Hunting = true;
-            check = null;
-            game.sound.PlayAt("toa", transform.position);
+            Face(Player.transform.position, 200f);
+            return;
         }
-        if (Hunting)
+        if (Hunting) Chase(distance, sees);
+        else Patrol(distance);
+        float speed = agent.velocity.magnitude;
+        motion.Move(speed, Hunting);
+        Steps(speed, distance);
+    }
+
+    void Chase(float distance, bool sees)
+    {
+        if (endless)
         {
-            Go(lastKnown, RunSpeed);
-            if (Lost(distance, sees, 5f))
-            {
-                Hunting = false;
-                lostTimer = 0f;
-                check = lastKnown;
-                game.Message("Ia kehilangan jejakmu.");
-            }
+            // Far behind it hurries, close behind it leaves a chance. A clean run always wins.
+            if (mission.Smash(transform.position)) agent.velocity *= 0.3f;
+            Go(Player.transform.position, distance > 15f ? stats.rush + 1.5f : distance < 4f ? stats.rush - 0.45f : stats.rush);
+            return;
         }
-        else if (Time.time > lookUntil)
+        Go(lastKnown, stats.run);
+        if (!Lost(distance, sees, stats.forget)) return;
+        Hunting = false;
+        lostTimer = 0f;
+        check = lastKnown;
+        game.Message("It has lost your trail.");
+        game.voice.Cue(stats.voice, "lost");
+    }
+
+    void Patrol(float distance)
+    {
+        if (Time.time > lookUntil)
         {
             if (check.HasValue)
             {
-                Go(check.Value, CheckSpeed);
+                Go(check.Value, stats.check);
                 if (Arrived && agent.hasPath) { check = null; lookUntil = Time.time + 3f; }
             }
-            else if (!agent.hasPath && !agent.pathPending) Go(mission.PatrolPoint(), LimpSpeed);
-            else agent.speed = LimpSpeed;
+            else if (!agent.hasPath && !agent.pathPending) Go(mission.PatrolPoint(), stats.limp);
+            else agent.speed = stats.limp;
         }
-        float speed = agent.velocity.magnitude;
-        motion.Move(speed, Hunting);
-        if (Hunting || speed < 0.2f || distance > 16f || Time.time < dragAt) return;
-        dragAt = Time.time + 0.92f;
-        game.sound.PlayAt("drag", transform.position, 0.7f);
+        // It talks to a hidden player, feels a torch that stays on it, and mutters on its way.
+        if (Player.Hidden != null && distance < 9f) game.voice.Cue(stats.voice, "hide");
+        else if (Lit(distance))
+        {
+            litFor += Time.deltaTime;
+            if (litFor > 0.7f) game.voice.Cue(stats.voice, "torch");
+            if (litFor > 2.2f) Investigate(Player.transform.position);
+            return;
+        }
+        else if (Time.time > talkAt && distance < 22f)
+        {
+            talkAt = Time.time + Random.Range(24f, 40f);
+            game.voice.Cue(stats.voice, "idle");
+        }
+        litFor = Mathf.Max(0f, litFor - Time.deltaTime);
+    }
+
+    bool Lit(float distance)
+    {
+        if (!Player.flashlight.enabled || Player.Hidden != null || distance > 14f) return false;
+        Transform eye = Player.cam.transform;
+        Vector3 to = head.position - eye.position;
+        return Vector3.Angle(eye.forward, to) < 16f && !Physics.Raycast(eye.position, to, to.magnitude, ~0, QueryTriggerInteraction.Ignore);
+    }
+
+    void Steps(float speed, float distance)
+    {
+        if (speed < 0.2f || distance > 18f || Time.time < stepAt) return;
+        stepAt = Time.time + (Hunting ? 0.32f : 0.92f);
+        if (Hunting || stats.heavy) game.sound.PlayAt("mstep" + Random.Range(1, 5), transform.position, stats.heavy ? 1f : 0.7f);
+        else game.sound.PlayAt("drag", transform.position, 0.7f);
     }
 
     public override void Place(Vector3 position, float yaw)
     {
         base.Place(position, yaw);
         check = null;
+        endless = false;
+        revealUntil = litFor = 0f;
         lookUntil = Time.time + 2f;
+        talkAt = Time.time + Random.Range(10f, 20f);
         motion.Restart();
     }
 
@@ -224,6 +329,12 @@ public class BubuHunter : MapHunter
         base.Attack();
         motion.Attack();
     }
+
+    /// <summary>For still pictures in the editor.</summary>
+    public void Pose(string state, float seconds) => motion.Pose(state, seconds);
+
+    /// <summary>Advances the clip by hand, for the editor.</summary>
+    public void Advance(float seconds) => motion.Advance(seconds);
 }
 
 /// <summary>
@@ -234,7 +345,7 @@ public class MimicHunter : MapHunter
 {
     public enum Mode { Dummy, Stalk, Reveal, Chase }
 
-    public const string Idle = "Disguise_Idle", Creep = "Disguise_Walk", Reveal = "Transform_Reveal", Terror = "Terror_Chase", Bite = "Mimic_Attack";
+    public const string Idle = MascotAnimator.Idle, Creep = MascotAnimator.Walk, Reveal = MascotAnimator.Reveal, Terror = MascotAnimator.Run, Bite = MascotAnimator.Jumpscare;
     public const float RevealTime = 2.4f;
     const float CreepSpeed = 1.5f, StalkRange = 24f, StopRange = 3.6f, WakeRange = 2.7f, WakeTime = 0.7f, LightTime = 4f;
     static readonly int EmissionId = Shader.PropertyToID("_EmissionColor"), PaceId = Animator.StringToHash("Pace");
@@ -250,10 +361,11 @@ public class MimicHunter : MapHunter
     float changedAt, near, lit, stepAt;
 
     public override float FaceDepth => 0.17f;
+    public override string VoiceName => "mimic";
 
     public static MimicHunter Create(TamanMission mission, Vector3 position, float yaw) => Create<MimicHunter>(mission, "Mimic", position, yaw);
 
-    protected override void Setup(Animator source)
+    protected override void Setup(string model, Animator source)
     {
         animator = source;
         skins = GetComponentsInChildren<Renderer>();
@@ -317,6 +429,7 @@ public class MimicHunter : MapHunter
         Glow(skins, block, 3f);
         Show(Reveal, 0.1f);
         game.sound.PlayAt("mimic_reveal", transform.position + Vector3.up * 1.6f);
+        game.voice.Cue("mimic", "chase", true);
     }
 
     /// <summary>On screen and not behind a wall. Then it may not move.</summary>
@@ -338,9 +451,7 @@ public class MimicHunter : MapHunter
         switch (State)
         {
             case Mode.Reveal:
-                Vector3 to = Player.transform.position - transform.position;
-                to.y = 0f;
-                if (to.sqrMagnitude > 0.1f) transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(to), 160f * Time.deltaTime);
+                Face(Player.transform.position, 160f);
                 if (Time.time - changedAt < RevealTime) return;
                 State = Mode.Chase;
                 Hunting = true;
@@ -363,6 +474,8 @@ public class MimicHunter : MapHunter
         lit = Mathf.Max(0f, lit + (torch ? Time.deltaTime : -Time.deltaTime * 0.5f));
         near = distance < WakeRange && Player.Hidden == null ? near + Time.deltaTime : 0f;
         if (near > WakeTime || lit > LightTime) { Wake(); return; }
+        if (lit > 1.2f) game.voice.Cue("mimic", "torch");
+        else if (Player.Hidden != null && distance < 8f) game.voice.Cue("mimic", "hide");
 
         bool walk = !watched && Player.Hidden == null && distance < StalkRange && distance > StopRange;
         State = walk ? Mode.Stalk : Mode.Dummy;
@@ -393,7 +506,8 @@ public class MimicHunter : MapHunter
             game.sound.PlayAt("mstep" + Random.Range(1, 5), transform.position, 0.9f);
         }
         if (ambush || !Lost(distance, sees, 6f)) return;
-        game.Message("Langkahnya berhenti. Ia menyamar lagi...");
+        game.Message("The footsteps stop. It is pretending again...");
+        game.voice.Cue("mimic", "lost");
         var spot = mission.FarDummySpot();
         Place(spot.pos, spot.yaw);
     }

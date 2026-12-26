@@ -4,8 +4,8 @@ using UnityEngine;
 /// <summary>A dimly glowing fuse that the player carries to the panel.</summary>
 public class FuseItem : Interactable
 {
-    public override string Verb => "AMBIL";
-    public override string Prompt => "[E] Ambil sekring";
+    public override string Verb => "TAKE";
+    public override string Prompt => "[E] Take the fuse";
     public override void Interact(GameDirector game) => game.level.fuseBox.Take(this, game);
 
     /// <summary>The glass and its glow, also used for the fuses inside the panel.</summary>
@@ -36,9 +36,9 @@ public class FuseBoxPuzzle : Interactable
     float sparkUntil;
 
     public override float HoldTime => Carried > 0 ? 0.8f : 0f;
-    public override string Verb => Powered ? "" : Carried > 0 ? "PASANG" : "PERIKSA";
-    public override string Prompt => Powered ? "Listrik menyala" : Carried > 0 ? "[Tahan E] Pasang sekring" : "[E] Periksa panel";
-    public string Progress => Powered ? "Listrik menyala" : "Sekring " + Installed + "/" + Needed + (Carried > 0 ? " (bawa " + Carried + ")" : "");
+    public override string Verb => Powered ? "" : Carried > 0 ? "INSERT" : "INSPECT";
+    public override string Prompt => Powered ? "The power is on" : Carried > 0 ? "[Hold E] Insert the fuse" : "[E] Inspect the panel";
+    public string Progress => Powered ? "The power is on" : "Fuses " + Installed + "/" + Needed + (Carried > 0 ? " (carrying " + Carried + ")" : "");
 
     /// <summary>The panel stands against the wall, 0.42 m behind the origin.</summary>
     public void Build()
@@ -59,7 +59,7 @@ public class FuseBoxPuzzle : Interactable
         Carried++;
         Shapes.Kill(fuse.gameObject);
         game.sound.Play("ding", 0.5f);
-        game.Message(fuses.Count == 0 ? "Sekring terakhir. Bawa ke Panel Utama." : "Sekring didapat. Masih ada " + fuses.Count + " lagi.");
+        game.Message(fuses.Count == 0 ? "That is the last fuse. Bring it to the main panel." : "Fuse found. " + fuses.Count + " left.");
     }
 
     public override void Interact(GameDirector game)
@@ -67,7 +67,7 @@ public class FuseBoxPuzzle : Interactable
         if (Powered) return;
         if (Carried == 0)
         {
-            game.Message("Panel mati. Butuh " + (Needed - Installed) + " sekring lagi. Cari di meja loket, bangku tunggu, dan ruang satpam.", 6f);
+            game.Message("The panel is dead. It needs " + (Needed - Installed) + " more fuses. Look in the ticket booth, on the benches and at the guard desk.", 6f);
             return;
         }
         FuseItem.Model(transform, new Vector3(-0.24f + Installed * 0.24f, 1.47f, -0.14f), Quaternion.Euler(0f, 0f, 90f), 1.5f);
@@ -79,7 +79,7 @@ public class FuseBoxPuzzle : Interactable
         game.level.monster.Investigate(cell);
         if (Powered) lamp.sharedMaterial = Shapes.Mat(Color.green, 0.6f, 3f);
         if (Powered && game.TryOpenExit()) return;
-        game.Message(Powered ? "Listrik menyala! Sisa " + game.Remaining + " terminal." : "Percikan listrik! Ia akan datang memeriksa. Sembunyi!", 5f);
+        game.Message(Powered ? "The power is on! Terminals left: " + game.Remaining + "." : "Sparks! It will come to look. Hide!", 5f);
     }
 
     void Update()

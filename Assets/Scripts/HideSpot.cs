@@ -5,7 +5,7 @@ public class HideSpot : Interactable
 {
     public bool cabin;
 
-    public override string Verb => "SEMBUNYI";
-    public override string Prompt => cabin ? "[E] Sembunyi di bilik loket" : "[E] Sembunyi di loker";
+    public override string Verb => "HIDE";
+    public override string Prompt => cabin ? "[E] Hide in the ticket cabin" : "[E] Hide in the locker";
     public override void Interact(GameDirector game) => game.hiding.Enter(this);
 }

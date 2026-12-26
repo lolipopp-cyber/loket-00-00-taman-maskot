@@ -22,7 +22,7 @@ public class TapePlayer : MonoBehaviour
     void Setup()
     {
         if (player != null) return;
-        Picture = new RenderTexture(1280, 720, 0) { name = "VHS" };
+        Picture = new RenderTexture(1920, 1080, 0) { name = "VHS" };
         player = gameObject.AddComponent<VideoPlayer>();
         player.playOnAwake = false;
         player.source = VideoSource.Url;

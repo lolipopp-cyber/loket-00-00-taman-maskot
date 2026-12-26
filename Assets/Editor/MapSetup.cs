@@ -8,7 +8,7 @@ using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.Rendering;
 
-/// <summary>Builds the TamanMaskot scene: the four zones, 2K materials, colliders, NavMesh and occlusion culling.</summary>
+/// <summary>Builds the TamanMaskot scene: the five sectors, 4K materials, colliders, NavMesh and occlusion culling.</summary>
 public static class MapSetup
 {
     public const string ScenePath = "Assets/Scenes/TamanMaskot.unity";
@@ -18,7 +18,7 @@ public static class MapSetup
 
     static readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
 
-    [MenuItem("Loket/Buat Ulang Map Taman Maskot")]
+    [MenuItem("Midnight Booth/Rebuild the Map")]
     public static void Build()
     {
         Directory.CreateDirectory(Folder);
@@ -31,7 +31,7 @@ public static class MapSetup
         shift.fogDensity = 0.013f;
         shift.ambient = new Color(0.34f, 0.37f, 0.41f);
         shift.ApplyAtmosphere(new Color(1f, 0.75f, 0.5f));
-        game.player.cam.farClipPlane = 80f;
+        game.player.cam.farClipPlane = 90f;
         game.player.cam.backgroundColor = RenderSettings.fogColor;
         game.player.flashlight.range = 28f;
         game.player.flashlight.intensity = 70f;
@@ -66,6 +66,11 @@ public static class MapSetup
         mission.controlDoor = moving["D_ControlDoor"];
         mission.exitNorth = moving["D_ExitN"];
         mission.exitSouth = moving["D_ExitS"];
+        mission.foundryGate = moving["D_FoundryGate"];
+        mission.labDoor = moving["D_LabDoor"];
+        mission.bulkhead = moving["D_Bulkhead"];
+        mission.labExit = moving["D_LabExit"];
+        mission.coreExit = moving["D_CoreExit"];
         mission.barriers = Enumerable.Range(0, 3).Select(i => moving["D_Barrier" + i]).ToArray();
         mission.video = root.AddComponent<TapePlayer>();
         mission.video.television = moving["D_Screen"].GetComponent<Renderer>();
@@ -97,9 +102,10 @@ public static class MapSetup
             items.Add(item);
             return item;
         }
-        void Lever(MissionItem item)
+        // Hangs copies of the moving model parts on an item. The last one is the part that turns.
+        void Dress(MissionItem item, string handle, params string[] parts)
         {
-            foreach (string part in new[] { "D_LeverBase", "D_LeverHandle" })
+            foreach (string part in parts)
             {
                 var copy = Object.Instantiate(moving[part].gameObject, moving[part].position, moving[part].rotation);
                 Object.DestroyImmediate(copy.GetComponent<Collider>());
@@ -110,10 +116,23 @@ public static class MapSetup
                 pivot.SetParent(item.transform, false);
                 pivot.localPosition = moving[part].position;
                 pivot.localRotation = Quaternion.identity;
-                if (part == "D_LeverHandle") item.handle = pivot;
+                if (part == handle) item.handle = pivot;
             }
         }
-        for (int i = 0; i < TamanMission.Levers; i++) Lever(Item("Lever " + (i + 1), MissionItem.Kind.Lever, "lever" + (i + 1), i, new Vector3(0.7f, 1f, 0.7f)));
+        void Lever(MissionItem item) => Dress(item, "D_LeverHandle", "D_LeverBase", "D_LeverHandle");
+        for (int i = 0; i < 6; i++) Lever(Item("Lever " + (i + 1), MissionItem.Kind.Lever, "lever" + (i + 1), i, new Vector3(0.7f, 1f, 0.7f)));
+        for (int i = 0; i < 3; i++)
+        {
+            Lever(Item("Lock " + (i + 1), MissionItem.Kind.Lock, "lock" + (i + 1), i, new Vector3(0.7f, 1f, 0.7f)));
+            Dress(Item("Valve " + (i + 1), MissionItem.Kind.Valve, "valve" + (i + 1), i, new Vector3(1.2f, 0.7f, 0.9f)), "D_ValveWheel", "D_ValveBase", "D_ValveWheel");
+            var card = Item("Card " + (i + 1), MissionItem.Kind.Card, "card" + (i + 1), i, new Vector3(0.45f, 0.3f, 0.45f));
+            Dress(card, "", "D_Card");
+            Glint(card.transform, new Color(1f, 0.8f, 0.45f));
+        }
+        for (int i = 1; i < 3; i++) Dress(Item("Reader " + (i + 1), MissionItem.Kind.Reader, "reader" + (i + 1), i, new Vector3(0.6f, 0.8f, 0.6f)), "", "D_Reader");
+        Lever(Item("Lab Switch", MissionItem.Kind.LabSwitch, "labswitch", 0, new Vector3(0.8f, 1.1f, 0.8f)));
+        Dress(Item("Core", MissionItem.Kind.Core, "core", 0, new Vector3(2f, 1.4f, 1.2f)), "", "D_Console");
+        for (int i = 0; i < 3; i++) Terminal(Item("Terminal " + (i + 1), MissionItem.Kind.Terminal, "pad" + (new[] { 1, 3, 4 })[i], i, new Vector3(0.95f, 1.8f, 0.6f)));
         Lever(Item("Door Switch", MissionItem.Kind.DoorSwitch, "door", 0, new Vector3(0.8f, 1.1f, 0.8f)));
         Lever(Item("Main Switch", MissionItem.Kind.MainSwitch, "main", 0, new Vector3(0.8f, 1.1f, 0.8f)));
         Item("Television", MissionItem.Kind.Television, "tv", 0, new Vector3(1.4f, 1.3f, 1.0f));
@@ -121,14 +140,8 @@ public static class MapSetup
         moving["D_Tape"].SetParent(tape.transform, false);
         moving["D_Tape"].localPosition = new Vector3(0f, -0.09f, 0f);
         Object.DestroyImmediate(moving["D_Tape"].GetComponent<Collider>());
-        var glint = new GameObject("Glint").AddComponent<Light>();
-        glint.transform.SetParent(tape.transform, false);
-        glint.transform.localPosition = new Vector3(0f, 0.45f, 0f);
-        glint.color = new Color(0.7f, 0.85f, 1f);
-        glint.range = 2.2f;
-        glint.intensity = 1.6f;
-        Object.DestroyImmediate(moving["D_LeverBase"].gameObject);
-        Object.DestroyImmediate(moving["D_LeverHandle"].gameObject);
+        Glint(tape.transform, new Color(0.7f, 0.85f, 1f));
+        foreach (string part in new[] { "D_LeverBase", "D_LeverHandle", "D_ValveBase", "D_ValveWheel", "D_Card", "D_Reader", "D_Console" }) Object.DestroyImmediate(moving[part].gameObject);
         mission.items = items.ToArray();
 
         foreach (var h in map.hides)
@@ -142,6 +155,7 @@ public static class MapSetup
             box.size = new Vector3(0.95f, 2.1f, 0.7f);
         }
         Decorate(root.transform);
+        Probes(root.transform);
         mission.steam = map.steam.Select(s => Steam(root.transform, s)).ToArray();
 
         Bake(world);
@@ -155,6 +169,66 @@ public static class MapSetup
         Debug.Log("MapSetup occlusion " + culled + ", " + StaticOcclusionCulling.umbraDataSize + " bytes");
         EditorSceneManager.SaveScene(scene, ScenePath);
         Debug.Log("MapSetup done: " + map.lights.Length + " lights, " + items.Count + " items");
+    }
+
+    static void Glint(Transform parent, Color color)
+    {
+        var glint = new GameObject("Glint").AddComponent<Light>();
+        glint.transform.SetParent(parent, false);
+        glint.transform.localPosition = new Vector3(0f, 0.45f, 0f);
+        glint.color = color;
+        glint.range = 2.2f;
+        glint.intensity = 1.6f;
+    }
+
+    /// <summary>The puzzle machine of the campaign, standing on the floor. Its box starts at the ground.</summary>
+    static void Terminal(MissionItem item)
+    {
+        item.GetComponent<BoxCollider>().center = new Vector3(0f, 0.9f, 0f);
+        Shapes.Prop("Terminal", item.transform, Vector3.zero, Quaternion.identity);
+        var terminal = item.gameObject.AddComponent<PuzzleTerminal>();
+        terminal.puzzle = null;
+        var glass = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        glass.name = "Screen";
+        Object.DestroyImmediate(glass.GetComponent<Collider>());
+        glass.transform.SetParent(item.transform, false);
+        glass.transform.localPosition = new Vector3(0f, 1.43f, 0.178f);
+        glass.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+        glass.transform.localScale = new Vector3(0.64f, 0.50f, 1f);
+        terminal.screen = glass.GetComponent<Renderer>();
+        terminal.screen.sharedMaterial = materials["Screen"];
+    }
+
+    /// <summary>One probe for each large room. Each renders once when the scene starts, spread over several frames.</summary>
+    static void Probes(Transform root)
+    {
+        void Probe(string label, Vector3 at, Vector3 size)
+        {
+            var probe = new GameObject("Probe " + label).AddComponent<ReflectionProbe>();
+            probe.transform.SetParent(root);
+            probe.transform.position = at;
+            probe.size = size;
+            probe.mode = ReflectionProbeMode.Realtime;
+            probe.refreshMode = ReflectionProbeRefreshMode.OnAwake;
+            probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.IndividualFaces;
+            probe.boxProjection = true;
+            probe.resolution = 128;
+            probe.hdr = true;
+            probe.farClipPlane = 45f;
+            probe.clearFlags = ReflectionProbeClearFlags.SolidColor;
+            probe.backgroundColor = new Color(0.02f, 0.022f, 0.025f);
+            probe.intensity = 0.8f;
+            probe.blendDistance = 2f;
+        }
+        Probe("Atrium", new Vector3(0f, 4f, 20f), new Vector3(37f, 11f, 33f));
+        Probe("Foundry", new Vector3(-40f, 3.6f, 16f), new Vector3(42f, 9f, 34f));
+        Probe("Generator", new Vector3(-52f, 3f, 39f), new Vector3(18f, 8f, 15f));
+        Probe("Specimen Hall", new Vector3(-48f, -5.4f, 88f), new Vector3(20f, 5f, 34f));
+        Probe("Pump Hall", new Vector3(-32f, -5.2f, 92f), new Vector3(17f, 5f, 34f));
+        Probe("Surgery", new Vector3(-16f, -5.4f, 90f), new Vector3(17f, 5f, 34f));
+        Probe("Control Room", new Vector3(3f, 7.6f, 41f), new Vector3(20f, 6f, 11f));
+        Probe("Overseer Wing", new Vector3(10.3f, 7.8f, 58f), new Vector3(24f, 5.5f, 25f));
+        Probe("Core", new Vector3(44f, 10f, 50f), new Vector3(42f, 24f, 42f));
     }
 
     static void Bake(GameObject world)
@@ -189,6 +263,11 @@ public static class MapSetup
         Pbr("Corrugated", new Color(0.42f, 0.42f, 0.42f), 1.2f);
         Pbr("Fabric", new Color(0.75f, 0.70f, 0.66f), 1f);
         Pbr("Wood", new Color(0.80f, 0.68f, 0.55f), 1.2f);
+
+        Pbr("LabTiles", new Color(0.62f, 0.68f, 0.64f), 1.2f);
+        Pbr("BluePlate", new Color(0.55f, 0.58f, 0.60f), 1.1f);
+        Pbr("Damaged", new Color(0.62f, 0.59f, 0.55f), 1.4f);
+        Pbr("Moss", new Color(0.50f, 0.50f, 0.44f), 1.3f);
 
         var dark = New("Dark");
         dark.SetColor("_BaseColor", new Color(0.02f, 0.02f, 0.021f));

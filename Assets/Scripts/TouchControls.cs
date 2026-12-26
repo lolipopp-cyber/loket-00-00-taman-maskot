@@ -53,10 +53,10 @@ public class TouchControls : MonoBehaviour
 
         hand = Round(root, new Vector2(-40f, 40f), 150f, "hand", "", out handRing, out handIcon, out handLabel);
         hand.pressed = _ => handPressed = true;
-        Round(root, new Vector2(-215f, 40f), 112f, "run", "LARI", out runRing, out _, out _).pressed = _ => Toggle(true);
-        Round(root, new Vector2(-200f, 172f), 112f, "crouch", "JONGKOK", out crouchRing, out _, out _).pressed = _ => Toggle(false);
-        Round(root, new Vector2(-60f, 215f), 100f, "torch", "SENTER", out _, out _, out _).pressed = _ => torchPressed = true;
-        Round(root, new Vector2(-335f, 52f), 100f, "jump", "LOMPAT", out _, out _, out _).pressed = _ => jumpPressed = true;
+        Round(root, new Vector2(-215f, 40f), 112f, "run", "RUN", out runRing, out _, out _).pressed = _ => Toggle(true);
+        Round(root, new Vector2(-200f, 172f), 112f, "crouch", "CROUCH", out crouchRing, out _, out _).pressed = _ => Toggle(false);
+        Round(root, new Vector2(-60f, 215f), 100f, "torch", "LIGHT", out _, out _, out _).pressed = _ => torchPressed = true;
+        Round(root, new Vector2(-335f, 52f), 100f, "jump", "JUMP", out _, out _, out _).pressed = _ => jumpPressed = true;
     }
 
     static TouchArea Area(RectTransform rect)
@@ -124,7 +124,7 @@ public class TouchControls : MonoBehaviour
         bool ready = player.Hidden != null || player.Target != null;
         handRing.color = hand.Held ? UiKit.Blood : ready ? UiKit.Amber : new Color(1f, 1f, 1f, 0.45f);
         handIcon.color = ready ? UiKit.Paper : new Color(0.93f, 0.87f, 0.72f, 0.4f);
-        handLabel.text = player.Hidden != null ? "KELUAR" : player.Target != null ? player.Target.Verb : "";
+        handLabel.text = player.Hidden != null ? "LEAVE" : player.Target != null ? player.Target.Verb : "";
     }
 }
 

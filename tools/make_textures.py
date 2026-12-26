@@ -254,8 +254,8 @@ def poster(face, big, small, paper, ink, seed, w=512, h=724):
 def posters(face):
     os.makedirs(WORLD, exist_ok=True)
     sheet = Image.new('RGBA', (1024, 1448), (0, 0, 0, 0))
-    items = [(face, 'TAMAN MASKOT', 'Ia selalu mendengarmu', (196, 176, 128), (110, 16, 10), 201), (None, 'JANGAN\nBERISIK'.replace('\n', ' '), 'TOA mendengar\nlangkah kakimu.\n\nBerjalan pelan.\nJangan berlari.\nJangan menoleh.', (188, 180, 156), (24, 20, 18), 231),
-             (face, 'HILANG', 'Penjaga loket, shift 100', (178, 170, 150), (18, 16, 16), 261), (None, 'LOKET TUTUP', 'Buka kembali pukul\n00:00\n\nAntrean nomor 365\nharap menunggu.', (150, 60, 44), (232, 214, 172), 291)]
+    items = [(face, 'THE MASCOT PARK', 'He always hears you', (196, 176, 128), (110, 16, 10), 201), (None, 'KEEP QUIET', 'The speakers hear\nyour footsteps.\n\nWalk slowly.\nDo not run.\nDo not look back.', (188, 180, 156), (24, 20, 18), 231),
+             (face, 'MISSING', 'Night clerk, shift 100', (178, 170, 150), (18, 16, 16), 261), (None, 'BOOTH CLOSED', 'Open again at\n00:00\n\nNumber 1,095,\nplease wait.', (150, 60, 44), (232, 214, 172), 291)]
     for i, item in enumerate(items):
         sheet.paste(poster(*item), (i % 2 * 512, i // 2 * 724))
     sheet.resize((1024, 1024), Image.LANCZOS).save(os.path.join(WORLD, 'posters.png'))
@@ -351,7 +351,7 @@ def caught():
     font = ImageFont.truetype(os.path.join(UI, 'Title.ttf'), 210)
     im = Image.new('L', (w, h), 0)
     d = ImageDraw.Draw(im)
-    word, gap = 'TERTANGKAP', 30
+    word, gap = 'CAPTURED', 34
     x = (w - sum(font.getlength(c) for c in word) - gap * (len(word) - 1)) / 2
     top = (h - 210) / 2 - 18
     for c in word:

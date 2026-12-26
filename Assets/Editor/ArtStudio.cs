@@ -13,7 +13,7 @@ public static partial class ArtStudio
 {
     const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
-    [MenuItem("Loket/Render Ikon")]
+    [MenuItem("Midnight Booth/Render the Icon")]
     public static void RenderIcon()
     {
         Directory.CreateDirectory("Assets/Icon");
@@ -118,7 +118,8 @@ public static partial class ArtStudio
         var args = Environment.GetCommandLineArgs();
         string dir = args[Array.IndexOf(args, "-previewDir") + 1];
         Directory.CreateDirectory(dir);
-        SaveShift.Key = "preview-save";
+        SaveSystem.FileName = "preview-progress.json";
+        SaveSystem.Delete();
         EditorSceneManager.OpenScene("Assets/Scenes/Main.unity");
         var game = Object.FindFirstObjectByType<GameDirector>();
         var ui = game.GetComponent<HudUI>();
@@ -126,6 +127,7 @@ public static partial class ArtStudio
         ui.forceTouch = true;
         Call(game.player, "Awake");
         Call(game.sound, "Awake");
+        Call(game.voice, "Awake");
         Call(game, "Awake");
         Call(game, "Start");
         ui.Build();
@@ -146,7 +148,7 @@ public static partial class ArtStudio
         game.level.monster.motion.Pose(MascotAnimator.Run, 0.2f);
         Shot(ui, game, "chase");
         game.shift.isBeingChased = false;
-        foreach (var kind in new[] { "clock", "mirror", "riddle", "radio" })
+        foreach (var kind in new[] { "clock", "riddle", "radio" })
         {
             var terminal = game.level.terminals[0];
             terminal.puzzle = Puzzle.Create(kind, 5, game.data);
@@ -183,7 +185,7 @@ public static partial class ArtStudio
             else game.GetComponent<JumpscareController>().End();
             Shot(ui, game, state.ToString().ToLowerInvariant());
         }
-        SaveShift.Delete();
+        SaveSystem.Delete();
         Debug.Log("ArtStudio previews done");
     }
 
@@ -191,7 +193,8 @@ public static partial class ArtStudio
     public static void RenderMascots()
     {
         ShaderUtil.allowAsyncCompilation = false;
-        SaveShift.Key = "preview-save";
+        SaveSystem.FileName = "preview-progress.json";
+        SaveSystem.Delete();
         EditorSceneManager.OpenScene("Assets/Scenes/Main.unity");
         var game = Object.FindFirstObjectByType<GameDirector>();
         var ui = game.GetComponent<HudUI>();
@@ -199,11 +202,12 @@ public static partial class ArtStudio
         ui.forceTouch = true;
         Call(game.player, "Awake");
         Call(game.sound, "Awake");
+        Call(game.voice, "Awake");
         Call(game, "Awake");
         ui.Build();
         ui.Root.enabled = false;
         game.NewGame(true, 1234);
-        foreach (int shift in new[] { 1, 131, 183, 235, 339 })
+        foreach (int shift in new[] { 1, 200, 350, 500, 700, 850, 1000 })
         {
             game.GetType().GetMethod("LoadShift", Any).Invoke(game, new object[] { shift });
             var monster = game.level.monster;
@@ -216,17 +220,19 @@ public static partial class ArtStudio
                 for (int i = 0; i < monster.segments.Length; i++) monster.segments[i].SetPositionAndRotation(monster.transform.position - monster.transform.forward * 1.3f * (i + 1), monster.transform.rotation);
             Shot(ui, game, "mascot_" + monster.kind);
         }
-        SaveShift.Delete();
+        SaveSystem.Delete();
     }
 
     /// <summary>Builds the menu stage and one shift of every layer. Any exception stops the build.</summary>
     public static void CheckLayers()
     {
-        SaveShift.Key = "preview-save";
+        SaveSystem.FileName = "preview-progress.json";
+        SaveSystem.Delete();
         EditorSceneManager.OpenScene("Assets/Scenes/Main.unity");
         var game = Object.FindFirstObjectByType<GameDirector>();
         Call(game.player, "Awake");
         Call(game.sound, "Awake");
+        Call(game.voice, "Awake");
         Call(game, "Awake");
         Call(game, "Start");
         game.NewGame(true, 77);
@@ -237,7 +243,7 @@ public static partial class ArtStudio
             if (game.level.maze.Ring == null) CheckWalkways(game, 77);
             Debug.Log("CheckLayers shift " + shift + " " + game.Layer.monster + " cells " + game.level.Cells.Count + " terminals " + game.level.terminals.Count);
         }
-        SaveShift.Delete();
+        SaveSystem.Delete();
         EditorSceneManager.OpenScene("Assets/Scenes/Main.unity");
     }
 

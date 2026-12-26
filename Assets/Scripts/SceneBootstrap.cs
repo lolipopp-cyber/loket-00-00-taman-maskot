@@ -1,13 +1,13 @@
 using UnityEngine;
 
 /// <summary>
-/// Starter script untuk LOKET 00:00 — Taman Maskot.
-/// Mengatur Shift (1-365), tingkat kebisingan (Noise Meter), dan status kejaran monster.
+/// MIDNIGHT BOOTH: THE MASCOT ARCHIVE.
+/// Holds the current shift (1 to 1,095), the noise meter and whether a monster chases the player.
 /// </summary>
 public class SceneBootstrap : MonoBehaviour
 {
     [Header("Shift Settings")]
-    [Range(1, 365)]
+    [Range(1, ShiftData.LastShift)]
     public int currentShift = 1;
     public bool testerSpeedrunMode = true;
 
@@ -54,21 +54,21 @@ public class SceneBootstrap : MonoBehaviour
     private void StartChase()
     {
         isBeingChased = true;
-        Debug.Log($"[Shift {currentShift}] Bubu-TOA mendengar suara! Chase dimulai.");
+        Debug.Log($"[Shift {currentShift}] A mascot heard the noise. The chase starts.");
     }
 
     public void AdvanceShift()
     {
-        if (currentShift < 365)
+        if (currentShift < ShiftData.LastShift)
         {
             currentShift++;
             isBeingChased = false;
             noiseLevel = 0f;
-            Debug.Log($"Berpindah ke Shift {currentShift} / 365");
+            Debug.Log($"Now at shift {currentShift} / {ShiftData.LastShift}");
         }
         else
         {
-            Debug.Log("Malam ke-365 tercapai. Cek 12 Cap Musim, 7 Pita Rusak, dan 1 Kode Suara.");
+            Debug.Log("The last shift is done. Checking 12 season seals, 7 broken tapes and 1 voice code.");
         }
     }
 }

@@ -36,7 +36,7 @@ public class AudioBank : MonoBehaviour
     public AudioClip Find(string clipName)
     {
         foreach (var c in clips) if (c != null && c.name == clipName) return c;
-        Debug.LogError("Audio tidak ditemukan: " + clipName);
+        Debug.LogError("There is no audio clip " + clipName);
         return null;
     }
 

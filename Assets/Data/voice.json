@@ -1,0 +1,670 @@
+{
+ "lines": [
+  {
+   "id": "dir_ch1",
+   "speaker": "THE DIRECTOR",
+   "text": "Good evening. You are the new night clerk. I am the Director. I designed this park, and I designed what walks in it. Take the card from the booth. Do try to survive long enough to be useful.",
+   "seconds": 14.71
+  },
+  {
+   "id": "dir_ch2",
+   "speaker": "THE DIRECTOR",
+   "text": "This is the foundry. We poured smiles into molds here, eleven hundred a day. The children never asked what the filling was. Keep walking. The machines miss having company.",
+   "seconds": 14.1
+  },
+  {
+   "id": "dir_ch3",
+   "speaker": "THE DIRECTOR",
+   "text": "Eight metres down. No sun, no visitors, no labor inspector. This is where the mascots learned to breathe. Listen. One of them has already learned your name.",
+   "seconds": 12.4
+  },
+  {
+   "id": "dir_ch4",
+   "speaker": "THE DIRECTOR",
+   "text": "You are in my wing now. That was not on your schedule. The Warden keeps this place tidy. He has filed one hundred and nine clerks. You will be the hundred and tenth.",
+   "seconds": 11.28
+  },
+  {
+   "id": "dir_ch5",
+   "speaker": "THE DIRECTOR",
+   "text": "So. You found him. My first. Every mascot in this park was grown from his skin. Shut the core down if you like. Then you will find out what he does when he is no longer asleep.",
+   "seconds": 13.69
+  },
+  {
+   "id": "dir_wake",
+   "speaker": "THE DIRECTOR",
+   "text": "Ah. The card is yours, and Bubu is awake. He sells tickets. He does not like it when people leave without paying.",
+   "seconds": 14.53
+  },
+  {
+   "id": "dir_shutter",
+   "speaker": "THE DIRECTOR",
+   "text": "The shutter, already? The last clerk needed three nights. Then again, the last clerk had both hands.",
+   "seconds": 8.77
+  },
+  {
+   "id": "dir_alarm",
+   "speaker": "THE DIRECTOR",
+   "text": "You counted the statues, did you not? You should have counted them twice. Run along.",
+   "seconds": 8.65
+  },
+  {
+   "id": "dir_sealed",
+   "speaker": "THE DIRECTOR",
+   "text": "A closed door. How reassuring. They built that door to keep you in, you know.",
+   "seconds": 7.85
+  },
+  {
+   "id": "dir_crawler",
+   "speaker": "THE DIRECTOR",
+   "text": "Card accepted. And now it knows exactly which door you are standing at. Do hurry.",
+   "seconds": 9.05
+  },
+  {
+   "id": "dir_finale",
+   "speaker": "THE DIRECTOR",
+   "text": "No. No, what have you done? He is waking up. Clerk, listen to me. Do not let him reach the gate!",
+   "seconds": 10.0
+  },
+  {
+   "id": "dir_end",
+   "speaker": "THE DIRECTOR",
+   "text": "Your shift is over. You may go home. Funny. They all think that the way out leads outside.",
+   "seconds": 10.54
+  },
+  {
+   "id": "director_progress1",
+   "speaker": "THE DIRECTOR",
+   "text": "Adequate. I will make a note of it.",
+   "seconds": 4.35
+  },
+  {
+   "id": "director_progress2",
+   "speaker": "THE DIRECTOR",
+   "text": "Your heart rate is a hundred and forty. I am enjoying this more than you are.",
+   "seconds": 5.8
+  },
+  {
+   "id": "director_progress3",
+   "speaker": "THE DIRECTOR",
+   "text": "Efficient. I may keep part of you.",
+   "seconds": 4.38
+  },
+  {
+   "id": "director_progress4",
+   "speaker": "THE DIRECTOR",
+   "text": "Good. Every light you turn on helps them to see you.",
+   "seconds": 6.01
+  },
+  {
+   "id": "director_progress5",
+   "speaker": "THE DIRECTOR",
+   "text": "You follow instructions so well. They did, too, before the sewing.",
+   "seconds": 7.01
+  },
+  {
+   "id": "director_hide1",
+   "speaker": "THE DIRECTOR",
+   "text": "A locker. How original. I have the key to every one of them.",
+   "seconds": 6.05
+  },
+  {
+   "id": "director_hide2",
+   "speaker": "THE DIRECTOR",
+   "text": "I can see you on camera four. Shall I tell him?",
+   "seconds": 5.58
+  },
+  {
+   "id": "director_hide3",
+   "speaker": "THE DIRECTOR",
+   "text": "Hold your breath. Go on. I have a stopwatch.",
+   "seconds": 5.99
+  },
+  {
+   "id": "director_trap1",
+   "speaker": "THE DIRECTOR",
+   "text": "Let us try it without the lights.",
+   "seconds": 3.52
+  },
+  {
+   "id": "director_trap2",
+   "speaker": "THE DIRECTOR",
+   "text": "You were getting comfortable. I cannot have that.",
+   "seconds": 4.89
+  },
+  {
+   "id": "director_trap3",
+   "speaker": "THE DIRECTOR",
+   "text": "A small experiment. Subject: you. Variable: the dark.",
+   "seconds": 8.36
+  },
+  {
+   "id": "director_trap4",
+   "speaker": "THE DIRECTOR",
+   "text": "I have opened a door for you. I mean, for him.",
+   "seconds": 6.01
+  },
+  {
+   "id": "director_chase1",
+   "speaker": "THE DIRECTOR",
+   "text": "Faster. He is not even trying yet.",
+   "seconds": 7.39
+  },
+  {
+   "id": "director_chase2",
+   "speaker": "THE DIRECTOR",
+   "text": "Fascinating. You scream in the same key as the others.",
+   "seconds": 7.64
+  },
+  {
+   "id": "director_caught1",
+   "speaker": "THE DIRECTOR",
+   "text": "Subject lost. Send in the next one.",
+   "seconds": 4.7
+  },
+  {
+   "id": "director_caught2",
+   "speaker": "THE DIRECTOR",
+   "text": "And that is why we do not hire people with a family.",
+   "seconds": 4.74
+  },
+  {
+   "id": "director_caught3",
+   "speaker": "THE DIRECTOR",
+   "text": "Do not worry. We will find a costume in your size.",
+   "seconds": 5.46
+  },
+  {
+   "id": "director_caught4",
+   "speaker": "THE DIRECTOR",
+   "text": "Disappointing. I had almost learned your name.",
+   "seconds": 4.77
+  },
+  {
+   "id": "director_retry1",
+   "speaker": "THE DIRECTOR",
+   "text": "Again. The contract says: until the work is done.",
+   "seconds": 7.12
+  },
+  {
+   "id": "director_retry2",
+   "speaker": "THE DIRECTOR",
+   "text": "Welcome back. You do not remember dying. That is normal.",
+   "seconds": 7.84
+  },
+  {
+   "id": "director_retry3",
+   "speaker": "THE DIRECTOR",
+   "text": "The clock says midnight. It always does, for you.",
+   "seconds": 5.13
+  },
+  {
+   "id": "bubu_idle1",
+   "speaker": "BUBU",
+   "text": "Tickets... tickets, please.",
+   "seconds": 3.28
+  },
+  {
+   "id": "bubu_idle2",
+   "speaker": "BUBU",
+   "text": "One for the child. One for the grave.",
+   "seconds": 4.56
+  },
+  {
+   "id": "bubu_idle3",
+   "speaker": "BUBU",
+   "text": "The park is closed. Nobody leaves the queue.",
+   "seconds": 5.43
+  },
+  {
+   "id": "bubu_hide1",
+   "speaker": "BUBU",
+   "text": "I hear a little coin... rattling in a box.",
+   "seconds": 4.74
+  },
+  {
+   "id": "bubu_hide2",
+   "speaker": "BUBU",
+   "text": "Come out. I will stamp your hand.",
+   "seconds": 4.54
+  },
+  {
+   "id": "bubu_torch1",
+   "speaker": "BUBU",
+   "text": "Too bright. Turn it off, or I take the eyes.",
+   "seconds": 5.75
+  },
+  {
+   "id": "bubu_torch2",
+   "speaker": "BUBU",
+   "text": "Is that a light? Is somebody buying a ticket?",
+   "seconds": 5.27
+  },
+  {
+   "id": "bubu_chase1",
+   "speaker": "BUBU",
+   "text": "You have not paid!",
+   "seconds": 2.89
+  },
+  {
+   "id": "bubu_chase2",
+   "speaker": "BUBU",
+   "text": "No ticket! No ticket!",
+   "seconds": 3.78
+  },
+  {
+   "id": "bubu_lost1",
+   "speaker": "BUBU",
+   "text": "Next customer, please.",
+   "seconds": 3.49
+  },
+  {
+   "id": "bubu_lost2",
+   "speaker": "BUBU",
+   "text": "Gone. They always come back to the booth.",
+   "seconds": 4.86
+  },
+  {
+   "id": "bubu_caught1",
+   "speaker": "BUBU",
+   "text": "Admit one.",
+   "seconds": 2.57
+  },
+  {
+   "id": "bubu_caught2",
+   "speaker": "BUBU",
+   "text": "Your ticket has been punched.",
+   "seconds": 3.53
+  },
+  {
+   "id": "mimic_torch1",
+   "speaker": "THE MIMIC",
+   "text": "Do not look at me. I am only a statue.",
+   "seconds": 4.9
+  },
+  {
+   "id": "mimic_torch2",
+   "speaker": "THE MIMIC",
+   "text": "Your light is warm. Like a face.",
+   "seconds": 4.09
+  },
+  {
+   "id": "mimic_hide1",
+   "speaker": "THE MIMIC",
+   "text": "I can wear a door, too.",
+   "seconds": 3.77
+  },
+  {
+   "id": "mimic_hide2",
+   "speaker": "THE MIMIC",
+   "text": "Hello? It is me. Your colleague. Open up.",
+   "seconds": 5.7
+  },
+  {
+   "id": "mimic_chase1",
+   "speaker": "THE MIMIC",
+   "text": "Give me that face!",
+   "seconds": 2.72
+  },
+  {
+   "id": "mimic_chase2",
+   "speaker": "THE MIMIC",
+   "text": "I have been practicing your walk!",
+   "seconds": 3.26
+  },
+  {
+   "id": "mimic_lost1",
+   "speaker": "THE MIMIC",
+   "text": "Then I will be a statue again.",
+   "seconds": 3.4
+  },
+  {
+   "id": "mimic_caught1",
+   "speaker": "THE MIMIC",
+   "text": "Now I look just like you.",
+   "seconds": 3.07
+  },
+  {
+   "id": "mimic_caught2",
+   "speaker": "THE MIMIC",
+   "text": "Hold still. I am taking your measurements.",
+   "seconds": 4.44
+  },
+  {
+   "id": "crawler_idle1",
+   "speaker": "THE CRAWLER",
+   "text": "Hungry. Hungry in the pipes.",
+   "seconds": 3.76
+  },
+  {
+   "id": "crawler_idle2",
+   "speaker": "THE CRAWLER",
+   "text": "They took my legs. I grew better ones.",
+   "seconds": 4.32
+  },
+  {
+   "id": "crawler_idle3",
+   "speaker": "THE CRAWLER",
+   "text": "Drip. Drip. Is that water? Is that you?",
+   "seconds": 5.7
+  },
+  {
+   "id": "crawler_hide1",
+   "speaker": "THE CRAWLER",
+   "text": "I smell the breath between the slats.",
+   "seconds": 3.45
+  },
+  {
+   "id": "crawler_hide2",
+   "speaker": "THE CRAWLER",
+   "text": "Small box. Small bones. I can fold, too.",
+   "seconds": 6.89
+  },
+  {
+   "id": "crawler_torch1",
+   "speaker": "THE CRAWLER",
+   "text": "It burns! Put out the sun!",
+   "seconds": 4.16
+  },
+  {
+   "id": "crawler_torch2",
+   "speaker": "THE CRAWLER",
+   "text": "Light. Light means meat.",
+   "seconds": 3.82
+  },
+  {
+   "id": "crawler_chase1",
+   "speaker": "THE CRAWLER",
+   "text": "Run on two legs. I have four!",
+   "seconds": 4.44
+  },
+  {
+   "id": "crawler_chase2",
+   "speaker": "THE CRAWLER",
+   "text": "Do not leave me down here!",
+   "seconds": 3.12
+  },
+  {
+   "id": "crawler_lost1",
+   "speaker": "THE CRAWLER",
+   "text": "The floor will tell me where you are.",
+   "seconds": 3.98
+  },
+  {
+   "id": "crawler_caught1",
+   "speaker": "THE CRAWLER",
+   "text": "Warm. So warm inside.",
+   "seconds": 3.72
+  },
+  {
+   "id": "crawler_caught2",
+   "speaker": "THE CRAWLER",
+   "text": "Stay. Stay and be soft with me.",
+   "seconds": 4.53
+  },
+  {
+   "id": "warden_idle1",
+   "speaker": "THE WARDEN",
+   "text": "Sector four. All cells empty. All cells hungry.",
+   "seconds": 5.74
+  },
+  {
+   "id": "warden_idle2",
+   "speaker": "THE WARDEN",
+   "text": "Curfew. Curfew. Curfew.",
+   "seconds": 5.62
+  },
+  {
+   "id": "warden_idle3",
+   "speaker": "THE WARDEN",
+   "text": "Prisoner one hundred and ten. Report.",
+   "seconds": 4.76
+  },
+  {
+   "id": "warden_hide1",
+   "speaker": "THE WARDEN",
+   "text": "Unauthorized breathing. Locker inspection.",
+   "seconds": 4.3
+  },
+  {
+   "id": "warden_hide2",
+   "speaker": "THE WARDEN",
+   "text": "I will open every door. I have the whole night.",
+   "seconds": 4.35
+  },
+  {
+   "id": "warden_torch1",
+   "speaker": "THE WARDEN",
+   "text": "Contraband light source. Surrender it.",
+   "seconds": 4.42
+  },
+  {
+   "id": "warden_torch2",
+   "speaker": "THE WARDEN",
+   "text": "Halt. Show me your hands.",
+   "seconds": 3.68
+  },
+  {
+   "id": "warden_chase1",
+   "speaker": "THE WARDEN",
+   "text": "Prisoner out of cell! Stop!",
+   "seconds": 6.78
+  },
+  {
+   "id": "warden_chase2",
+   "speaker": "THE WARDEN",
+   "text": "Resistance is noted. Punishment is certain.",
+   "seconds": 4.41
+  },
+  {
+   "id": "warden_lost1",
+   "speaker": "THE WARDEN",
+   "text": "Lockdown. Nobody leaves my wing.",
+   "seconds": 4.04
+  },
+  {
+   "id": "warden_caught1",
+   "speaker": "THE WARDEN",
+   "text": "Sentence carried out.",
+   "seconds": 2.61
+  },
+  {
+   "id": "warden_caught2",
+   "speaker": "THE WARDEN",
+   "text": "Back to your cell. In pieces.",
+   "seconds": 3.78
+  },
+  {
+   "id": "prototype_idle1",
+   "speaker": "THE PROTOTYPE",
+   "text": "I was the first. I had a name. They painted over it.",
+   "seconds": 6.82
+  },
+  {
+   "id": "prototype_idle2",
+   "speaker": "THE PROTOTYPE",
+   "text": "All of them are made of me. You will be made of me.",
+   "seconds": 5.8
+  },
+  {
+   "id": "prototype_idle3",
+   "speaker": "THE PROTOTYPE",
+   "text": "Can you hear the children? I kept them all.",
+   "seconds": 4.94
+  },
+  {
+   "id": "prototype_hide1",
+   "speaker": "THE PROTOTYPE",
+   "text": "I built these walls. You are hiding inside of me.",
+   "seconds": 6.81
+  },
+  {
+   "id": "prototype_hide2",
+   "speaker": "THE PROTOTYPE",
+   "text": "Little clerk. Little heart. I count every beat.",
+   "seconds": 5.81
+  },
+  {
+   "id": "prototype_torch1",
+   "speaker": "THE PROTOTYPE",
+   "text": "Look at me. Look at what he made.",
+   "seconds": 4.64
+  },
+  {
+   "id": "prototype_torch2",
+   "speaker": "THE PROTOTYPE",
+   "text": "Yes. Shine it here. Let me see your face.",
+   "seconds": 6.31
+  },
+  {
+   "id": "prototype_chase1",
+   "speaker": "THE PROTOTYPE",
+   "text": "Come home. Come into the choir!",
+   "seconds": 4.27
+  },
+  {
+   "id": "prototype_chase2",
+   "speaker": "THE PROTOTYPE",
+   "text": "He made me to be loved! Love me!",
+   "seconds": 4.64
+  },
+  {
+   "id": "prototype_lost1",
+   "speaker": "THE PROTOTYPE",
+   "text": "You cannot leave. The door is also me.",
+   "seconds": 4.88
+  },
+  {
+   "id": "prototype_caught1",
+   "speaker": "THE PROTOTYPE",
+   "text": "Now there is one more voice.",
+   "seconds": 4.07
+  },
+  {
+   "id": "prototype_caught2",
+   "speaker": "THE PROTOTYPE",
+   "text": "Do not cry. I will wear you gently.",
+   "seconds": 5.03
+  },
+  {
+   "id": "tape1_a",
+   "speaker": "ARCHIVE TAPE",
+   "text": "Welcome to the Ticket Atrium, new employee. Your shift begins at midnight, and it ends when the clock says so.",
+   "seconds": 7.59
+  },
+  {
+   "id": "tape1_b",
+   "speaker": "ARCHIVE TAPE",
+   "text": "Rule one. Do not run. Bubu the Ticket Keeper has excellent hearing.",
+   "seconds": 5.21
+  },
+  {
+   "id": "tape1_c",
+   "speaker": "ARCHIVE TAPE",
+   "text": "Rule two. The staff statues are decoration. If one of them turns its head, do not look away.",
+   "seconds": 7.78
+  },
+  {
+   "id": "tape1_d",
+   "speaker": "ARCHIVE TAPE",
+   "text": "Rule three. If you hear dragging footsteps, find a locker. Wait until it is quiet. Thank you for your service.",
+   "seconds": 8.56
+  },
+  {
+   "id": "tape2_a",
+   "speaker": "ARCHIVE TAPE",
+   "text": "Foundry log, day two hundred. The Mimic was meant to be a shop dummy that could wave. It has started to copy the staff.",
+   "seconds": 10.29
+  },
+  {
+   "id": "tape2_b",
+   "speaker": "ARCHIVE TAPE",
+   "text": "Yesterday six people clocked in. Seven clocked out. Nobody wants to say which one it was.",
+   "seconds": 8.36
+  },
+  {
+   "id": "tape2_c",
+   "speaker": "ARCHIVE TAPE",
+   "text": "If you are watching this, count the statues. Then count them again.",
+   "seconds": 5.82
+  },
+  {
+   "id": "tape3_a",
+   "speaker": "ARCHIVE TAPE",
+   "text": "Sub-level report. We cut the Caterpillar down to fit the pipes. It did not die. It got faster.",
+   "seconds": 9.06
+  },
+  {
+   "id": "tape3_b",
+   "speaker": "ARCHIVE TAPE",
+   "text": "It hunts by breath and by heat. The coolant valves are the only thing that slows it down.",
+   "seconds": 7.16
+  },
+  {
+   "id": "tape3_c",
+   "speaker": "ARCHIVE TAPE",
+   "text": "I can hear it above the ceiling. I am going to stop talking now.",
+   "seconds": 5.53
+  },
+  {
+   "id": "tape4_a",
+   "speaker": "ARCHIVE TAPE",
+   "text": "Personal record of the Director. The Warden was my answer to the escapes. Armour, a lamp, and no doubts.",
+   "seconds": 9.43
+  },
+  {
+   "id": "tape4_b",
+   "speaker": "ARCHIVE TAPE",
+   "text": "He has locked up everyone I asked for. Last night he stood in front of my own door.",
+   "seconds": 7.23
+  },
+  {
+   "id": "tape4_c",
+   "speaker": "ARCHIVE TAPE",
+   "text": "I have changed the override code. You can only read it in a mirror. He never looks into mirrors.",
+   "seconds": 8.24
+  },
+  {
+   "id": "tape5_a",
+   "speaker": "ARCHIVE TAPE",
+   "text": "This is the oldest tape in the archive. The first mascot. He sang for the children, and the children stopped crying.",
+   "seconds": 9.54
+  },
+  {
+   "id": "tape5_b",
+   "speaker": "ARCHIVE TAPE",
+   "text": "Then he learned that they also stop crying when he opens his mouth all the way.",
+   "seconds": 6.07
+  },
+  {
+   "id": "tape5_c",
+   "speaker": "ARCHIVE TAPE",
+   "text": "Three locks hold the core. If you release them, he wakes up. If you do not, he keeps growing. I am sorry. It has to be you.",
+   "seconds": 11.36
+  },
+  {
+   "id": "secret_a",
+   "speaker": "ARCHIVE TAPE",
+   "text": "This is for my wife. They told me there are seven statues.",
+   "seconds": 5.1
+  },
+  {
+   "id": "secret_b",
+   "speaker": "ARCHIVE TAPE",
+   "text": "I have counted eight.",
+   "seconds": 1.73
+  },
+  {
+   "id": "secret_c",
+   "speaker": "ARCHIVE TAPE",
+   "text": "That one was not there before.",
+   "seconds": 2.47
+  },
+  {
+   "id": "secret_d",
+   "speaker": "ARCHIVE TAPE",
+   "text": "The one with the clean uniform is not staff.",
+   "seconds": 3.85
+  }
+ ]
+}

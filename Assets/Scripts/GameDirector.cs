@@ -4,7 +4,13 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
-public enum GameState { Menu, Playing, Puzzle, VoiceCode, Paused, Jumpscare, Caught, Credits, Ending, Video }
+public enum GameState { Menu, Playing, Puzzle, VoiceCode, Paused, Jumpscare, Caught, Credits, Ending, Video, Reading }
+
+[System.Serializable]
+public class ArchiveFile
+{
+    public string[] files;
+}
 
 /// <summary>Runs the shift loop: load, solve, escape, advance, endings.</summary>
 [RequireComponent(typeof(SceneBootstrap))]
@@ -15,13 +21,17 @@ public class GameDirector : MonoBehaviour
 
     public TextAsset layersJson;
     public AudioBank sound;
+    public VoiceDirector voice;
+    /// <summary>The secret files, one for every week.</summary>
+    public TextAsset archivesJson;
     public PlayerController player;
-    /// <summary>Set in the TamanMaskot scene, which holds the story on the big map. Null in the 365 nights.</summary>
+    /// <summary>Set in the TamanMaskot scene, which holds the story on the big map. Null in the 1,095 shifts.</summary>
     public TamanMission mission;
 
     [HideInInspector] public SceneBootstrap shift;
     [HideInInspector] public HideSpotController hiding;
     public ShiftData data;
+    public string[] archives;
     public SaveData save;
     public GameState State { get; private set; }
     public Level level { get; private set; }
@@ -32,19 +42,27 @@ public class GameDirector : MonoBehaviour
     public int Night => ShiftData.NightNumber(shift.currentShift, shift.testerSpeedrunMode);
     /// <summary>The night with the dead exit and the fuse panel.</summary>
     public bool FuseNight => Night == 2;
-    public LayerInfo Layer => FuseNight ? data.nightTwo : data.layers[ShiftData.LayerIndex(shift.currentShift)];
+    /// <summary>The layer of this shift. It becomes harder until the last night.</summary>
+    public LayerInfo Layer => FuseNight ? data.nightTwo : scaled != null && scaledFor == shift.currentShift ? scaled : (scaled = data.Scaled(scaledFor = shift.currentShift));
     /// <summary>From night 2 on, Bubu reacts to running and to the torch.</summary>
     public bool KeenBubu => Night >= 2 && Layer.monster == "Bubu";
     public bool ExitReady => Remaining == 0 && (level.fuseBox == null || level.fuseBox.Powered);
-    public string ExitNeeds => Remaining > 0 ? Remaining + " terminal lagi" : "panel listrik mati";
+    public string ExitNeeds => Remaining > 0 ? Remaining + (Remaining == 1 ? " terminal left" : " terminals left") : "the power panel is dead";
     /// <summary>The monster that matters most at the moment.</summary>
     public IHunter Threat => mission != null ? mission.Nearest : level != null ? level.monster : null;
+    /// <summary>The words on the caught screen, and who says them.</summary>
+    public VoiceLine LastWords { get; private set; }
+    /// <summary>The secret file on the screen, or null.</summary>
+    public string OpenFile { get; private set; }
     /// <summary>The automated test ignores catches.</summary>
     public bool invincible;
     /// <summary>Contact shadows. Too expensive for phones.</summary>
     public ScriptableRendererFeature ambientOcclusion;
+    /// <summary>The radial blur of the capture. It is off the rest of the time.</summary>
+    public ScriptableRendererFeature captureBlur;
 
-    int solved;
+    int solved, scaledFor;
+    LayerInfo scaled;
     float noticeUntil, idleTimer, nextBeep;
     Vector3 idleOrigin;
     PuzzleTerminal checkpoint;
@@ -60,8 +78,12 @@ public class GameDirector : MonoBehaviour
         jumpscare = GetComponent<JumpscareController>();
         hiding = GetComponent<HideSpotController>();
         data = ShiftData.Parse(layersJson.text);
+        archives = JsonUtility.FromJson<ArchiveFile>(archivesJson.text).files;
+        // Sharp floors at flat angles, for every texture
+        Texture.SetGlobalAnisotropicFilteringLimits(16, 16);
         Sensitivity = PlayerPrefs.GetFloat("sensitivity", 2f);
         AudioListener.volume = PlayerPrefs.GetFloat("volume", 0.8f);
+        if (captureBlur != null) captureBlur.SetActive(false);
         if (GameInput.Touch) SetupMobile();
         SetState(GameState.Menu);
     }
@@ -77,7 +99,7 @@ public class GameDirector : MonoBehaviour
     /// <summary>The story on the big map has its own scene.</summary>
     public void StartStory(bool fresh)
     {
-        if (fresh) TamanMission.ClearSave();
+        if (fresh) SaveSystem.ResetStory();
         Time.timeScale = 1f;
         SceneManager.LoadScene(StoryScene);
     }
@@ -89,7 +111,12 @@ public class GameDirector : MonoBehaviour
         if (tape.Running) SetState(GameState.Video);
     }
 
-    public void FinishStory() => SetState(GameState.Ending);
+    public void FinishStory()
+    {
+        voice.Silence();
+        voice.Say("dir_end");
+        SetState(GameState.Ending);
+    }
 
     void OpenStage()
     {
@@ -138,9 +165,8 @@ public class GameDirector : MonoBehaviour
 
     public void Continue()
     {
-        var loaded = SaveShift.Read();
-        if (loaded == null) { Message("Save rusak. Mulai permainan baru."); return; }
-        save = loaded;
+        if (!SaveSystem.HasCampaign) { Message("There is no saved campaign. Start a new one."); return; }
+        save = SaveSystem.Current.campaign;
         LoadShift(save.shift);
     }
 
@@ -156,7 +182,7 @@ public class GameDirector : MonoBehaviour
         shift.isBeingChased = false;
         save.shift = number;
         player.flashlight.enabled = true;
-        SaveShift.Write(save);
+        SaveSystem.WriteCampaign(save);
 
         solved = 0;
         checkpoint = null;
@@ -177,7 +203,7 @@ public class GameDirector : MonoBehaviour
     void Update()
     {
         if (Notice != "" && Time.time > noticeUntil) Notice = "";
-        bool active = State == GameState.Playing || State == GameState.Puzzle;
+        bool active = State == GameState.Playing || State == GameState.Puzzle || State == GameState.Reading;
         bool hunted = active && (shift.isBeingChased || Layer.monster == "Ulat");
         if (State == GameState.Video)
         {
@@ -186,7 +212,8 @@ public class GameDirector : MonoBehaviour
             if (!mission.video.Running) SetState(GameState.Playing);
             return;
         }
-        sound.SetMusic(State == GameState.Caught || State == GameState.Jumpscare ? "" : hunted ? "music_chase" : active || State == GameState.Paused || State == GameState.VoiceCode ? "music_game" : "music_menu");
+        bool ended = State == GameState.Ending && mission != null;
+        sound.SetMusic(ended || State == GameState.Caught || State == GameState.Jumpscare ? "" : hunted ? "music_chase" : active || State == GameState.Paused || State == GameState.VoiceCode ? "music_game" : "music_menu");
 
         if (State == GameState.Jumpscare && jumpscare.Finished) SetState(GameState.Caught);
         if (State == GameState.Caught && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space))) Retry();
@@ -194,6 +221,7 @@ public class GameDirector : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Escape))
         {
             if (State == GameState.Puzzle) ClosePuzzle();
+            else if (State == GameState.Reading) CloseFile();
             else if (State == GameState.VoiceCode) CloseVoiceCode();
             else if (State == GameState.Playing) SetPaused(true);
             else if (State == GameState.Paused) SetPaused(false);
@@ -205,7 +233,7 @@ public class GameDirector : MonoBehaviour
             nextBeep = Time.time + 25f;
             beeps = StartCoroutine(PlayVoiceCode());
         }
-        if (Layer.monster == "Raja") CheckIdle();
+        if (Layer.monster == "Prototype") CheckIdle();
     }
 
     public void CloseVoiceCode() => SetState(GameState.Playing);
@@ -221,6 +249,7 @@ public class GameDirector : MonoBehaviour
         Time.timeScale = 1f;
         if (mission != null) { SceneManager.LoadScene(MenuScene); return; }
         jumpscare.End();
+        voice.Silence();
         if (level != null) Destroy(level.gameObject);
         StopAllCoroutines();
         OpenStage();
@@ -230,14 +259,14 @@ public class GameDirector : MonoBehaviour
     /// <summary>The voice code is only ever given as beeps during the first shift.</summary>
     IEnumerator PlayVoiceCode()
     {
-        Message("TOA: ...bip... hitung bip di antara jeda...", 5f);
+        Message("LOUDSPEAKER: ...beep... count the beeps between the pauses...", 5f);
         yield return new WaitForSeconds(1.5f);
         foreach (char digit in ShiftData.VoiceCode(save.runSeed))
         {
             for (int i = 0; i < digit - '0'; i++)
             {
                 sound.Play("bip", 0.7f);
-                Message("TOA: bip", 0.25f);
+                Message("LOUDSPEAKER: beep", 0.25f);
                 yield return new WaitForSeconds(0.4f);
             }
             yield return new WaitForSeconds(1.3f);
@@ -257,19 +286,40 @@ public class GameDirector : MonoBehaviour
         idleTimer = 0f;
         string eaten = save.EatRandomItem(new System.Random());
         if (eaten == null) return;
-        SaveShift.Write(save);
+        SaveSystem.WriteCampaign(save);
         sound.Play("stamp");
-        Message("Raja Maskot Kosong memakan " + eaten + " dari save file-mu!", 6f);
+        Message("The Prototype has eaten " + eaten + " from your save file!", 6f);
     }
 
     public void Collect(Pickup item)
     {
+        if (item.isArchive)
+        {
+            level.pickups.Remove(item);
+            SaveSystem.AddArchive(item.index);
+            sound.Play("ding");
+            ReadFile(item.index);
+            return;
+        }
         if (item.isTape) save.tapes |= 1 << item.index;
         else save.caps |= 1 << item.index;
         level.pickups.Remove(item);
-        SaveShift.Write(save);
+        SaveSystem.WriteCampaign(save);
         sound.Play("ding");
-        Message("Didapat: " + item.Label);
+        Message("Found: " + item.Label);
+    }
+
+    /// <summary>Shows a secret file. The world waits.</summary>
+    public void ReadFile(int week)
+    {
+        OpenFile = "SECRET FILE " + week + " / " + archives.Length + "\n\n" + archives[week - 1];
+        if (State == GameState.Playing) SetState(GameState.Reading);
+    }
+
+    public void CloseFile()
+    {
+        OpenFile = null;
+        if (State == GameState.Reading) SetState(GameState.Playing);
     }
 
     public void OpenPuzzle(PuzzleTerminal terminal)
@@ -297,12 +347,18 @@ public class GameDirector : MonoBehaviour
             {
                 int back = ShiftData.SeasonBack(shift.currentShift);
                 LoadShift(back);
-                Message("SALAH. Satu musim dihapus. Kembali ke malam " + back + ".", 7f);
+                Message("WRONG. One season is erased. Back to shift " + back + ".", 7f);
                 return false;
             }
             shift.AddNoise(35f);
-            Message("Salah. Terminal menjerit!");
+            Message("Wrong. The terminal screams!");
             return false;
+        }
+        if (mission != null)
+        {
+            ClosePuzzle();
+            mission.Solved(terminal);
+            return true;
         }
         terminal.solved = true;
         terminal.SetScreen(Color.green);
@@ -310,7 +366,7 @@ public class GameDirector : MonoBehaviour
         if (terminal.puzzle.kind == "lever") checkpoint = terminal;
         ClosePuzzle();
         sound.Play("ding");
-        if (!TryOpenExit()) Message(Remaining > 0 ? "Terminal selesai. Sisa " + Remaining + "." : "Terminal selesai. Pintu keluar masih tanpa listrik.");
+        if (!TryOpenExit()) Message(Remaining > 0 ? "Terminal closed. " + Remaining + " left." : "Terminal closed. The exit still has no power.");
         return true;
     }
 
@@ -319,7 +375,7 @@ public class GameDirector : MonoBehaviour
     {
         if (!ExitReady) return false;
         level.exit.SetOpen();
-        Message(level.fuseBox == null ? "Semua terminal selesai. Pintu keluar terbuka!" : "Listrik menyala. Pintu keluar terbuka!", 6f);
+        Message(level.fuseBox == null ? "All terminals are closed. The exit is open!" : "The power is on. The exit is open!", 6f);
         return true;
     }
 
@@ -336,9 +392,9 @@ public class GameDirector : MonoBehaviour
         int to = ShiftData.NextShift(from, save.speedrun);
         while (shift.currentShift < to) shift.AdvanceShift();
         save.shift = to;
-        SaveShift.Write(save);
-        // GDD: nights 100 and 250 look like the end of the game.
-        bool fakeEnd = (from <= 100 && to > 100) || (from <= 250 && to > 250);
+        SaveSystem.WriteCampaign(save);
+        // GDD: nights 365 and 730 look like the end of the game.
+        bool fakeEnd = (from <= 365 && to > 365) || (from <= 730 && to > 730);
         if (fakeEnd) SetState(GameState.Credits);
         else LoadShift(to);
     }
@@ -347,12 +403,12 @@ public class GameDirector : MonoBehaviour
 
     public void SubmitVoiceCode(string code)
     {
-        shift.AdvanceShift(); // logs the checklist at night 365
+        shift.AdvanceShift(); // logs the checklist at the last night
         TrueEnding = save.HasAll && code == ShiftData.VoiceCode(save.runSeed);
         if (TrueEnding) save.trueEnding = true;
         // The cycle repeats and keeps the items, so missing ones can still be found.
         save.shift = 1;
-        SaveShift.Write(save);
+        SaveSystem.WriteCampaign(save);
         Destroy(level.gameObject);
         SetState(GameState.Ending);
     }
@@ -364,10 +420,14 @@ public class GameDirector : MonoBehaviour
         if (beeps != null) StopCoroutine(beeps);
         beeps = null;
         Notice = "";
+        OpenFile = null;
         player.LeaveHiding();
         SetState(GameState.Jumpscare);
         sound.Play(attacker is MimicHunter ? "mimic_bite" : "scream");
-        jumpscare.Begin(attacker ?? level.monster);
+        attacker = attacker ?? level.monster;
+        // One time in three the Director has the last word.
+        LastWords = voice.Interrupt(Random.value < 0.34f ? "director_caught" : attacker.VoiceName + "_caught") ?? voice.Interrupt("director_caught");
+        jumpscare.Begin(attacker);
     }
 
     /// <summary>The button on the caught screen: back to the checkpoint, or to the start of the night.</summary>
@@ -375,6 +435,7 @@ public class GameDirector : MonoBehaviour
     {
         if (State != GameState.Caught) return;
         jumpscare.End();
+        voice.Silence();
         if (mission != null)
         {
             mission.Retry();
@@ -391,6 +452,6 @@ public class GameDirector : MonoBehaviour
         shift.noiseLevel = 0f;
         player.flashlight.enabled = true;
         SetState(GameState.Playing);
-        Message("Checkpoint dimuat. LARI!");
+        Message("Checkpoint loaded. RUN!");
     }
 }

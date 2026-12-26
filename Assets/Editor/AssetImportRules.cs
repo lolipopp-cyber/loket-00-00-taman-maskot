@@ -5,7 +5,7 @@ using UnityEngine;
 public class AssetImportRules : AssetPostprocessor
 {
     /// <summary>Raise this number after a change here, so that Unity imports the files again.</summary>
-    public override uint GetVersion() => 3;
+    public override uint GetVersion() => 4;
 
     void OnPreprocessTexture()
     {
@@ -20,11 +20,17 @@ public class AssetImportRules : AssetPostprocessor
         importer.textureCompression = TextureImporterCompression.Uncompressed;
     }
 
-    public const string PbrFolder = "Assets/Textures/PBR_2K/";
+    public const string PbrFolder = "Assets/Textures/PBR_4K/";
 
-    /// <summary>2048 pixels everywhere: BC7 on PC and ASTC on phones.</summary>
+    /// <summary>Every colour map keeps 4096 pixels on PC. So do the normal maps of the surfaces that fill the view, the others have 2048.
+    /// BC1 and BC5 keep the whole game near 550 MB. Phones get 2048 in ASTC.</summary>
+    static readonly string[] Close = { "Concrete", "Floor", "Tiles", "Rust", "LabTiles", "Damaged" };
+
     void LargeTexture()
     {
+        string file = System.IO.Path.GetFileNameWithoutExtension(assetPath);
+        bool bump = file.EndsWith("_Normal");
+        int size = file.EndsWith("_Roughness") || bump && System.Array.IndexOf(Close, file.Replace("_Normal", "")) < 0 ? 2048 : 4096;
         var importer = (TextureImporter)assetImporter;
         if (assetPath.EndsWith("_Normal.jpg")) importer.textureType = TextureImporterType.NormalMap;
         bool rough = assetPath.EndsWith("_Roughness.jpg");
@@ -33,10 +39,10 @@ public class AssetImportRules : AssetPostprocessor
             importer.sRGBTexture = false;
             importer.alphaSource = TextureImporterAlphaSource.FromGrayScale; // gives the texture an alpha channel
         }
-        importer.anisoLevel = 6;
-        importer.maxTextureSize = 2048;
+        importer.anisoLevel = 16;
+        importer.maxTextureSize = 4096;
         importer.textureCompression = TextureImporterCompression.CompressedHQ;
-        importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Standalone", overridden = true, maxTextureSize = 2048, format = assetPath.EndsWith("_Normal.jpg") ? TextureImporterFormat.BC5 : TextureImporterFormat.BC7 });
+        importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Standalone", overridden = true, maxTextureSize = size, format = bump ? TextureImporterFormat.BC5 : rough ? TextureImporterFormat.DXT5 : TextureImporterFormat.DXT1 });
         importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 2048, format = TextureImporterFormat.ASTC_6x6 });
     }
 
@@ -45,7 +51,7 @@ public class AssetImportRules : AssetPostprocessor
     {
         if (!assetPath.StartsWith(PbrFolder) || !assetPath.EndsWith("_Roughness.jpg")) return;
         string label = System.IO.Path.GetFileName(assetPath);
-        byte metal = (byte)(label.StartsWith("Plate") || label.StartsWith("Grate") ? 90 : label.StartsWith("Rust") || label.StartsWith("Corrugated") ? 45 : 0);
+        byte metal = (byte)(label.StartsWith("Plate") || label.StartsWith("BluePlate") || label.StartsWith("Grate") ? 90 : label.StartsWith("Rust") || label.StartsWith("Corrugated") ? 45 : 0);
         for (int level = 0; level < texture.mipmapCount; level++)
         {
             var pixels = texture.GetPixels32(level);
@@ -62,9 +68,18 @@ public class AssetImportRules : AssetPostprocessor
         if (assetPath.EndsWith("_mask.png")) importer.sRGBTexture = false;
         importer.wrapMode = assetPath.EndsWith("posters.png") ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
         importer.mipMapsPreserveCoverage = assetPath.EndsWith("posters.png");
-        importer.anisoLevel = 4;
-        importer.maxTextureSize = 2048;
+        // The five story monsters fill the screen during a capture.
+        bool story = StoryMascot(assetPath), wide = story && !assetPath.EndsWith("_mask.png") && !assetPath.EndsWith("_glow.png");
+        importer.anisoLevel = 16;
+        importer.maxTextureSize = wide ? 4096 : 2048;
+        if (story) importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Standalone", overridden = true, maxTextureSize = wide ? 4096 : 2048, format = assetPath.EndsWith("_normal.png") ? TextureImporterFormat.BC5 : assetPath.EndsWith("_mask.png") ? TextureImporterFormat.DXT5 : TextureImporterFormat.DXT1 });
         importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 1024, format = TextureImporterFormat.ASTC_6x6 });
+    }
+
+    public static bool StoryMascot(string path)
+    {
+        string file = System.IO.Path.GetFileName(path);
+        return file.StartsWith("MascotEnemy") || file.StartsWith("MimicMascot") || file.StartsWith("MascotCrawler") || file.StartsWith("MascotWarden") || file.StartsWith("MascotPrototype");
     }
 
     void OnPreprocessModel()
@@ -81,12 +96,13 @@ public class AssetImportRules : AssetPostprocessor
 
     void OnPreprocessAudio()
     {
-        if (!assetPath.StartsWith("Assets/Audio/Music/")) return;
+        bool voice = assetPath.StartsWith("Assets/Audio/Voice/");
+        if (!voice && !assetPath.StartsWith("Assets/Audio/Music/")) return;
         var importer = (AudioImporter)assetImporter;
         var settings = importer.defaultSampleSettings;
         settings.loadType = AudioClipLoadType.CompressedInMemory;
         settings.compressionFormat = AudioCompressionFormat.Vorbis;
-        settings.quality = 0.55f;
+        settings.quality = voice ? 0.7f : 0.55f;
         importer.defaultSampleSettings = settings;
     }
 }

@@ -1,81 +1,86 @@
-# LOKET 00:00 — Taman Maskot
+# MIDNIGHT BOOTH: THE MASCOT ARCHIVE
 
-Game horror first-person dengan teka-teki absurd, noise stealth, dan kejar-kejaran. Semua musuh adalah maskot. Desain lengkap ada di [story/LOKET_00_00_TAMAN_MASKOT_GDD.md](story/LOKET_00_00_TAMAN_MASKOT_GDD.md).
+A first-person horror game with absurd puzzles, noise stealth and chases. You are the new night clerk of a park that closed long ago. The Director watches you through the intercom, and the mascots still work here. Until version 2 the game was called LOKET 00:00 - Taman Maskot.
 
-[![Trailer](docs/video/trailer.gif)](docs/video/trailer.mp4)
+**[Download for Windows](https://github.com/lolipopp-cyber/loket-00-00-taman-maskot/releases/latest)**
 
-**[Tonton trailer dengan suara (55 detik)](docs/video/trailer.mp4)** · **[Unduh game](https://github.com/lolipopp-cyber/loket-00-00-taman-maskot/releases/latest)**
+Warning: flashing lights and loud sounds. You can reduce the flashes in Settings with **Light flashes**.
 
-Peringatan: cahaya berkedip dan suara keras. Trailer direkam di Unity Editor dari map, monster, dan HUD asli game, dengan gerakan kamera yang diatur.
+![Main menu](docs/screenshots/menu.jpg)
 
-![Menu utama](docs/screenshots/menu.jpg)
+![The atrium](docs/screenshots/map_lobby.jpg)
 
-![Lobi](docs/screenshots/map_lobby.jpg)
+![The Warden](docs/screenshots/map_warden.jpg)
 
-![Kejaran](docs/screenshots/map_chase.jpg)
+## Modes
 
-## Kontrol
+- **Story: five chapters.** The Ticket Atrium, The Toy & Mascot Foundry, The Deep Sub-Levels & Abyssal Labs, The Overseer's Control Sector and The Prototype Core. One connected map with access cards, power levers, valves, terminals and three chases.
+- **Campaign: 1,095 shifts.** Three years of night shifts in generated mazes. They become harder until the last night. Every seventh shift hides one of 157 secret files, which you can read again in **The Archive**.
+- **Speedrun: 16 shifts.** A short run through all layers of the campaign.
 
-| Tombol | Aksi |
+Progress is stored in `midnight-booth.json` in the folder `%USERPROFILE%\AppData\LocalLow\Midnight Booth`. The story continues at the last finished task.
+
+## The monsters
+
+| Mascot | Place | Beware |
+| --- | --- | --- |
+| Bubu the Ticket Keeper | Chapters 1 and 2 | He hears you run |
+| The Mimic | Chapters 1 and 2 | It stands among the staff statues and moves when you look away |
+| The Crawler | Chapter 3 | It hunts on four hands and smells you in a locker |
+| The Warden | Chapter 4 | He patrols with a lamp |
+| The Prototype | Chapter 5 | He wakes up when the core shuts down |
+
+## Controls
+
+| Key | Action |
 | --- | --- |
-| WASD, mouse | Gerak, melihat |
-| Shift | Lari (berisik) |
-| Ctrl atau C | Jongkok (senyap) |
-| Spasi | Lompat, lewati video |
-| E | Interaksi, tahan untuk tuas, sembunyi di loker |
-| F | Senter |
-| Esc | Jeda, tutup terminal |
+| WASD, mouse | Move, look |
+| Shift | Run (loud) |
+| Ctrl or C | Crouch (silent) |
+| Space | Jump, skip a tape |
+| E | Use, hold for levers, hide in a locker |
+| F | Torch |
+| Esc | Pause, close a terminal |
 
-## Membuka proyek di Unity (Windows)
+## Opening the project (Windows)
 
-1. Pasang Unity `6000.0.85f2`. `claude-code/install-windows.ps1` bisa memasangnya.
-2. Di Unity Hub, pilih **Add project from disk** lalu pilih folder repo ini.
-3. Buka `Assets/Scenes/Main.unity` dan tekan **Play**.
+1. Install Unity `6000.0.85f2`. `claude-code/install-windows.ps1` can do it.
+2. In Unity Hub, choose **Add project from disk** and pick this folder. The first import compresses the 4K textures and takes a while.
+3. Open `Assets/Scenes/Main.unity` and press **Play**.
 
-`SceneBootstrap.cs` adalah `MonoBehaviour` yang sudah terpasang di objek `Game` pada scene `Main`. Ia berjalan otomatis saat Play. Menu **Loket > Buat Ulang Scene** membuat ulang scene, material, dan pengaturan URP.
+**Midnight Booth > Rebuild the Scenes** creates both scenes, the materials and the URP settings again.
 
-## Build Windows
+## Build and tests
 
 ```powershell
-& "C:\Program Files\Unity\Hub\Editor\6000.0.85f2\Editor\Unity.exe" -batchmode -nographics -quit -projectPath . -buildWindows64Player "Build/Loket0000TamanMaskot.exe" -logFile build.log
+& "C:\Program Files\Unity\Hub\Editor\6000.0.85f2\Editor\Unity.exe" -batchmode -projectPath . -executeMethod WindowsBuild.Run -logFile build.log
 ```
 
-## Build Android
+- Logic tests: **Window > General > Test Runner > EditMode**.
+- The whole story, walked by the real character controller: `-executeMethod ArtStudio.CheckMap`.
+- One full speedrun in the built game: start the program with `-batchmode -nographics -autotest -logFile autotest.log`. Exit code 0 means passed.
 
-Butuh modul Android Build Support, SDK/NDK, dan OpenJDK. Dari editor, pilih **Loket > Build Android APK**. Dari terminal:
+## Structure
 
-```powershell
-& "C:\Program Files\Unity\Hub\Editor\6000.0.85f2\Editor\Unity.exe" -batchmode -nographics -projectPath . -buildTarget Android -executeMethod AndroidBuild.Run -logFile android.log
-```
-
-## Tes
-
-- Tes logika: **Window > General > Test Runner > EditMode**.
-- Tes satu permainan penuh: `Build\Loket0000TamanMaskot.exe -batchmode -nographics -autotest -logFile autotest.log`. Kode keluar 0 berarti lulus.
-
-## Struktur
-
-| Lokasi | Isi |
+| Place | Content |
 | --- | --- |
-| `Assets/Scripts/SceneBootstrap.cs` | Nomor shift, noise meter, status kejaran |
-| `Assets/Scripts/GameInput.cs`, `TouchControls.cs` | Input PC dan kontrol sentuh Android |
-| `Assets/Scripts/NoiseSystem.cs` | Kebisingan dari gerakan pemain |
-| `Assets/Scripts/Monster.cs`, `MonsterFactory.cs` | AI pengejar dan bentuk lima maskot |
-| `Assets/Scripts/TamanMission.cs`, `MapHunter.cs`, `TapePlayer.cs` | Mode CERITA: misi, Bubu dan Penyamar dengan NavMesh, video VHS |
-| `Assets/Editor/MapSetup.cs`, `MapCheck.cs` | Membuat scene `TamanMaskot` (material, NavMesh, occlusion culling) dan mengecek rutenya |
-| `tools/blender/build_map.py`, `build_mascots.py` | Model map empat zona dan semua maskot |
-| `tools/make_vhs.py` | Dua video VHS dari gambar `ArtStudio.FilmTapes` |
-| `Assets/Scripts/Puzzle.cs`, `Interactables.cs` | Teka-teki dan pemicunya |
-| `Assets/Scripts/SaveShift.cs` | Save file |
-| `Assets/Scripts/Maze.cs`, `Level.cs` | Denah prosedural dari seed |
-| `Assets/Data/layers.json` | Data tujuh lapisan dan teka-teki lore |
-| `Assets/Scripts/HudUI.cs`, `UiKit.cs`, `MenuStage.cs` | Semua layar dan panggung menu |
-| `Assets/Audio`, `Assets/Textures` | Musik buatan sendiri (`tools/make_music.py`), suara dari rekaman CC0 (`tools/mix_sfx.py`), dan tekstur |
-| `Assets/Icon` | Ikon aplikasi, dirender lewat **Loket > Render Ikon** |
+| `Assets/Scripts/StoryPlan.cs`, `TamanMission.cs`, `MissionItem.cs` | The five chapters as data, and the mission that runs them |
+| `Assets/Scripts/MapHunter.cs`, `MascotAnimator.cs` | The story monsters on the NavMesh and their five clips |
+| `Assets/Scripts/VoiceDirector.cs`, `Assets/Data/voice.json` | Voices and subtitles |
+| `Assets/Scripts/SaveSystem.cs` | Progress as JSON |
+| `Assets/Scripts/Maze.cs`, `Level.cs`, `ShiftData.cs` | Mazes from a seed and the difficulty of the 1,095 shifts |
+| `Assets/Scripts/JumpscareController.cs`, `Assets/Shaders/RadialBlur.shader` | The capture |
+| `Assets/Scripts/HudUI.cs`, `UiKit.cs`, `MenuStage.cs` | Every screen and the menu stage |
+| `Assets/Editor` | Scene setup, import rules, checks, pictures and builds |
+| `tools/blender` | The map and all mascots, sculpted by script in headless Blender |
+| `tools/voice_lines.py`, `make_voice.py` | The dialogue and the voice effects |
+| `tools/make_vhs.py` | The six VHS tapes from the pictures of `ArtStudio.FilmTapes` |
+| `tools/fetch_textures.py` | Downloads the 4K textures |
 
-## Lisensi aset pihak ketiga
+## Third party assets
 
-- Font Bebas Neue dan Special Elite: lisensi ada di `Assets/Resources/UI`.
-- Tekstur `Assets/Textures/PBR_2K`: Poly Haven, CC0. Daftarnya ada di `CREDITS.md` di folder itu.
-- Rekaman suara: OpenGameArt, CC0. Daftarnya ada di `tools/audio_src/CREDITS.md`.
-- Ikon tombol: Material Design Icons (Apache 2.0).
+- Textures in `Assets/Textures/PBR_4K`: Poly Haven, CC0. See `CREDITS.md` in that folder.
+- Voices: synthesized with [Piper](https://github.com/OHF-Voice/piper1-gpl) and the voices john, norman, bryce and kristin, which were trained on public domain recordings.
+- Sound recordings: OpenGameArt, CC0. See `tools/audio_src/CREDITS.md`.
+- Fonts Bebas Neue and Special Elite: licences in `Assets/Resources/UI`.
+- Button icons: Material Design Icons (Apache 2.0).

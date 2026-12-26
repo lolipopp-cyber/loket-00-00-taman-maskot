@@ -13,7 +13,7 @@ import urllib.request
 OUT = sys.argv[1]
 SETS = dict(Concrete='cracked_concrete_wall', Plaster='worn_cracked_plaster', Floor='concrete_floor_worn_001', Tiles='dirty_tiles', Rust='rusty_metal_02',
             Plate='metal_plate', PaintedMetal='rusty_painted_metal', Grate='metal_grate_rusty', Corrugated='rusty_corrugated_iron', Fabric='dirty_carpet',
-            Cloth='fabric_pattern_05', Wood='weathered_planks', LabTiles='interior_tiles', BluePlate='blue_metal_plate', Damaged='concrete_floor_damaged_01', Moss='concrete_moss')
+            Wood='weathered_planks', LabTiles='interior_tiles', BluePlate='blue_metal_plate', Damaged='concrete_floor_damaged_01', Moss='concrete_moss')
 MAPS = dict(Albedo=('Diffuse', '4k'), Normal=('nor_gl', '4k'), Roughness=('Rough', '2k'))
 
 
