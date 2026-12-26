@@ -37,20 +37,31 @@ public class SaveData
     }
 }
 
+/// <summary>The progress is one JSON text in PlayerPrefs. Saves from before v1.3.0 were a file and are still read.</summary>
 public static class SaveShift
 {
-    public static string FileName = "save.json";
-    static string FilePath => Path.Combine(Application.persistentDataPath, FileName);
+    public static string Key = "save";
+    static string OldFile => Path.Combine(Application.persistentDataPath, "save.json");
 
-    public static bool Exists => File.Exists(FilePath);
+    public static bool Exists => PlayerPrefs.HasKey(Key) || (Key == "save" && File.Exists(OldFile));
 
-    public static void Write(SaveData data) => File.WriteAllText(FilePath, JsonUtility.ToJson(data, true));
+    public static void Write(SaveData data)
+    {
+        PlayerPrefs.SetString(Key, JsonUtility.ToJson(data));
+        PlayerPrefs.Save(); // at once, because a phone may stop the game at any moment
+    }
+
+    public static void Delete()
+    {
+        PlayerPrefs.DeleteKey(Key);
+        PlayerPrefs.Save();
+    }
 
     public static SaveData Read()
     {
         try
         {
-            var data = JsonUtility.FromJson<SaveData>(File.ReadAllText(FilePath));
+            var data = JsonUtility.FromJson<SaveData>(PlayerPrefs.HasKey(Key) ? PlayerPrefs.GetString(Key) : File.ReadAllText(OldFile));
             if (data == null) return null;
             data.shift = Mathf.Clamp(data.shift, 1, ShiftData.LastShift);
             return data;

@@ -155,6 +155,41 @@ def drag():
     return room(scrape * 0.8 + thud * 1.1, 0.6, 0.35), 0.7
 
 
+def heart():
+    """One heartbeat, as you hear your own."""
+    t = time(0.62)
+
+    def thump(at, freq, level):
+        k = np.maximum(t - at, 0)
+        return np.sin(2 * np.pi * (freq * k + 1.6 * (1 - np.exp(-k * 45)))) * np.exp(-k / 0.055) * np.minimum(k * 400, 1) * level
+    out = thump(0.01, 46, 1.0) + thump(0.24, 40, 0.75)
+    return np.tanh(out * 1.8) + band(rng.standard_normal(len(t)), 60, 220) * np.exp(-t / 0.05) * 0.4, 0.9
+
+
+def breath_player():
+    """Your own breath, in and out. Starts and ends in silence, so it loops."""
+    t = time(3.2)
+    noise = rng.standard_normal(len(t))
+    pull = throat(noise, (1700, 500, 1.0), (3300, 800, 0.5)) * np.clip(np.sin(np.pi * (t - 0.10) / 1.15), 0, 1) ** 1.4 * (t < 1.25)
+    push = throat(noise, (900, 350, 1.0), (1900, 600, 0.5)) * np.clip(np.sin(np.pi * (t - 1.45) / 1.45), 0, 1) ** 1.4 * ((t > 1.45) & (t < 2.9))
+    return pull * 0.7 + push, 0.6
+
+
+def spark():
+    """Current jumps the gap: a bang, then crackle and hum."""
+    t = time(1.5)
+    n = len(t)
+    crackle = np.zeros(n)
+    for at in np.sort(rng.uniform(0, 1.1, 46)):
+        k = time(rng.uniform(0.004, 0.02))
+        start = int(at * SR)
+        crackle[start:start + len(k)] += rng.standard_normal(len(k)) * np.exp(-k / 0.004) * rng.uniform(0.3, 1) * (1 - at * 0.6)
+    arc = np.sign(np.sin(2 * np.pi * 100 * t)) * band(rng.standard_normal(n), 1500, 9000) * np.maximum(slow_noise(n, 24), 0) * np.exp(-t / 0.6)
+    bang = band(rng.standard_normal(n), 80, 6000) * np.exp(-t / 0.03) * 2.5
+    hum = saw(np.full(n, 100.0)) * 0.12 * np.exp(-t / 0.5)
+    return room(np.tanh(band(crackle, 900, 12000) * 1.6 + arc + bang + hum), 0.6, 0.3), 0.9
+
+
 def save(folder, name, sound, peak):
     sound = sound - sound.mean()
     sound = sound / np.abs(sound).max() * peak
@@ -169,5 +204,5 @@ def save(folder, name, sound, peak):
 
 
 if __name__ == '__main__':
-    for label, make in (('scream', scream), ('growl', growl), ('toa', horn), ('breath', breath), ('giggle', giggle), ('crack', crack), ('drag', drag)):
+    for label, make in (('scream', scream), ('growl', growl), ('toa', horn), ('breath', breath), ('giggle', giggle), ('crack', crack), ('drag', drag), ('heart', heart), ('breath_player', breath_player), ('spark', spark)):
         save(sys.argv[1], label, *make())

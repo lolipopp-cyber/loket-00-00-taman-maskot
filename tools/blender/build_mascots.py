@@ -1,7 +1,7 @@
 """Sculpts, bakes, rigs and exports the mascots.
 
 blender --background --factory-startup --python tools/blender/build_mascots.py -- NAME OUT [--preview FOLDER] [--draft]
-NAME: Bubu, Kucing, Dino, Raja, Ulat or UlatSegment. OUT: the Assets/Models folder.
+NAME: Bubu, Mimic, Kucing, Dino, Raja, Ulat or UlatSegment. OUT: the Assets/Models folder.
 Coordinates are (x, front, up) in metres, with the feet at up = 0.
 """
 import math
@@ -18,7 +18,7 @@ args = sys.argv[sys.argv.index('--') + 1:]
 NAME, OUT = args[0], args[1]
 PREVIEW = args[args.index('--preview') + 1] if '--preview' in args else None
 DRAFT = '--draft' in args
-FILES = {'Bubu': 'MascotEnemy'}
+FILES = {'Bubu': 'MascotEnemy', 'Mimic': 'MimicMascot'}
 skins = []
 
 
@@ -809,7 +809,213 @@ def ulat_segment():
     return {'Root': ((0, 0, 0.2), (0, 0, 0.6), None)}
 
 
-BUILD = {'Bubu': bubu, 'Kucing': kucing, 'Dino': dino, 'Raja': raja, 'Ulat': ulat, 'UlatSegment': ulat_segment}
+def mimic():
+    """A ticket clerk that is not one. The thin bones for the long limbs and neck wait inside the uniform:
+    the Hand, Foot and Neck bones slide out, and the two halves of the porcelain mask swing open."""
+    m = common()
+    cloth = skin('Uniform', hexa('2C3442'), hexa('0B0A0C'), rough=0.95, grime=1.0, stains=0.55, stain=(0.10, 0.02, 0.015), weave=0.6, bump=0.55)
+    trousers = skin('Trousers', hexa('23252B'), hexa('0A0808'), rough=0.95, grime=1.0, weave=0.6, bump=0.55)
+    shirt = skin('Shirt', hexa('A39B84'), hexa('2E2015'), rough=0.9, grime=1.0, stains=0.6, weave=0.4, bump=0.4)
+    glove = skin('Glove', hexa('B9AF97'), hexa('3A2718'), rough=0.9, grime=1.0, stains=0.5, bump=0.4, scale=2)
+    skinny = skin('Skin', (0.42, 0.33, 0.28), (0.14, 0.04, 0.035), rough=0.42, grime=0.9, stains=0.5, bump=0.6, scale=2.5)
+    mask = skin('Porcelain', hexa('CDBFA6'), hexa('4A3826'), rough=0.30, grime=0.8, bump=0.12, scale=2.5)
+    blush = skin('Blush', hexa('A05A48'), hexa('4A2A20'), rough=0.35, grime=0.6, bump=0.12, scale=2.5)
+    lips = skin('Lips', hexa('6E1712'), hexa('250606'), rough=0.3, grime=0.5, bump=0.1, scale=2.5)
+    brass = skin('Brass', hexa('8C6C2C'), hexa('2A1C0A'), rough=0.35, metal=0.9, grime=0.7, bump=0.2)
+    glow = skin('Glow', (0.9, 0.8, 0.6), rough=0.2, grime=0.0, bump=0.0, glow=(1.0, 0.62, 0.30))
+    v = 1.5 if DRAFT else 1
+
+    def coat(p):
+        d = capsule(p, (0, 0.0, 1.02), (0, 0.05, 1.42), 0.155, 0.185)
+        d = union(d, capsule(p, (-0.18, 0.03, 1.46), (0.18, 0.03, 1.46), 0.085), 0.09)
+        d = union(d, ellipsoid(p, (0, -0.07, 1.38), (0.17, 0.13, 0.20)), 0.08)  # the hump
+        skirt = capsule(p, (0, 0.0, 1.02), (0, 0.0, 0.74), 0.165, 0.205)
+        d = union(d, skirt, 0.05)
+        q = p.copy()
+        q[..., 1] *= 1.0
+        d = d + 0.006 * np.sin(p[..., 2] * 34 + noise(p, 6, 3) * 4) * smooth(np.abs(p[..., 2] - 1.12), 0.24, 0.02)
+        d = d + 0.010 * np.sin(np.arctan2(p[..., 0], p[..., 1]) * 9 + noise(p, 4, 5) * 2) * smooth(p[..., 2], 1.0, 0.72)
+        # Open front with a lapel
+        d = d + 0.014 * np.exp(-((np.abs(p[..., 0]) - 0.055 - np.maximum(p[..., 2] - 1.22, 0) * 0.16) / 0.008) ** 2) * smooth(p[..., 1], 0.05, 0.12)
+        d = d + noise(p, 9, 6) * 0.007 + cracks(p, 6, 0.012, 7, 0.04, 0.1)
+        return np.maximum(d, 0.70 - p[..., 2] + noise(p, 26, 8) * 0.03)
+
+    def front(c):
+        open_ = (np.abs(c[:, 0]) < 0.045 + np.maximum(c[:, 2] - 1.22, 0) * 0.16) & (c[:, 1] > 0.10) & (c[:, 2] > 1.20)
+        return np.where(open_, 1, 0)
+
+    def coat_weights(q):
+        w = smooth(q[:, 2], 0.92, 1.12)
+        return {'Spine': w, 'Root': 1 - w}
+
+    sculpt('Coat', coat, (-0.34, -0.30, 0.62), (0.34, 0.32, 1.64), 0.0095 * v, 5200, [cloth, shirt], front, coat_weights)
+    tube('Tie', [(0.0, 0.225, 1.50), (0.006, 0.246, 1.42), (-0.004, 0.246, 1.32), (0.012, 0.235, 1.20)], [0.016, 0.022, 0.028, 0.012], [lips], 'Spine', 7)
+    for z in (1.16, 1.06, 0.96):
+        for s in (-1, 1):
+            ball('Button', (s * 0.052, 0.178 - (1.16 - z) * 0.02, z), 0.013, [brass], 'Spine', None, 10)
+    for s in (-1, 1):
+        sculpt('Epaulette', lambda p, s=s: box(p, (s * 0.19, 0.03, 1.548), (0.075, 0.05, 0.012), 0.01) + noise(p, 20, 4) * 0.004, (s * 0.19 - 0.1, -0.05, 1.51), (s * 0.19 + 0.1, 0.11, 1.59), 0.008 * v, 260, [brass], None, 'Spine')
+    sculpt('Badge', lambda p: box(p, (0.10, 0.215, 1.36), (0.038, 0.012, 0.016), 0.006), (0.04, 0.18, 1.32), (0.16, 0.25, 1.40), 0.006 * v, 160, [brass], None, 'Spine')
+
+    A = {'R': ((0.235, 0.02, 1.47), (0.300, -0.01, 1.17), (0.315, 0.07, 0.88)), 'L': ((0.235, 0.02, 1.45), (0.305, 0.0, 1.15), (0.310, 0.09, 0.87))}
+    L = {'R': ((0.095, 0.0, 0.96), (0.110, 0.035, 0.52), (0.110, 0.0, 0.10)), 'L': ((0.095, 0.0, 0.96), (0.115, 0.03, 0.52), (0.125, -0.02, 0.10))}
+    for side, s, seed in (('R', 1, 20), ('L', -1, 40)):
+        a, b, c = [np.array((s * q[0], q[1], q[2])) for q in A[side]]
+
+        def sleeve(p):
+            d = union(capsule(p, a, b, 0.078, 0.060), capsule(p, b, c, 0.060, 0.062), 0.04)
+            d = d + 0.006 * np.sin(p[..., 2] * 70 + noise(p, 7, seed) * 3) * smooth(np.abs(p[..., 2] - b[2]), 0.22, 0.02)
+            d = d + noise(p, 10, seed + 1) * 0.006
+            d = np.maximum(d, c[2] + 0.02 - p[..., 2] + noise(p, 34, seed + 3) * 0.02)
+            return cut(d, capsule(p, c + (b - c) * 0.35, c - (b - c) * 0.2, 0.044), 0.0)
+
+        pts = np.array([a, b, c])
+        sculpt('Sleeve' + side, sleeve, pts.min(0) - 0.12, pts.max(0) + 0.12, 0.0075 * v, 1500, [cloth], None, bend_weights('Arm' + side, 'Fore' + side, b[2], 0.05))
+        along = (c - b) / np.linalg.norm(c - b)
+
+        def hand(p):
+            d = capsule(p, b + along * 0.02, c, 0.023, 0.019)
+            for t in (0.25, 0.6, 0.95):
+                d = union(d, ellipsoid(p, b + (c - b) * t, (0.028, 0.028, 0.022)), 0.012)
+            palm = c + along * 0.055
+            d = union(d, ellipsoid(p, palm, (0.022, 0.040, 0.052)), 0.02)
+            for i in range(4):
+                t = i / 3 - 0.5
+                k0 = palm + along * 0.035 + np.array([0, t * 0.062, 0])
+                k1 = k0 + along * 0.075 + np.array([s * 0.012, t * 0.03, 0])
+                k2 = k1 + along * 0.080 + np.array([-s * 0.012, 0.016 + t * 0.02, 0])
+                d = union(d, union(capsule(p, k0, k1, 0.0125, 0.0100), capsule(p, k1, k2, 0.0105, 0.0035), 0.004), 0.010)
+            t0 = palm + np.array([-s * 0.008, 0.032, 0.0])
+            t1 = t0 + np.array([-s * 0.012, 0.045, -0.035])
+            return union(d, union(capsule(p, t0, t1, 0.0125, 0.0105), capsule(p, t1, t1 + np.array([0, 0.018, -0.055]), 0.0105, 0.0035), 0.004), 0.010) + noise(p, 40, seed + 5) * 0.0015
+
+        lo, hi = np.minimum(b, c) - 0.10, np.maximum(b, c) + 0.10
+        lo[2] -= 0.18
+        sculpt('Hand' + side, hand, lo, hi, 0.0046 * v, 2600, [glove, skinny], lambda q, c=c: np.where(q[:, 2] < c[2] - 0.005, 0, 1), 'Hand' + side)
+        ha, hb, hc = [np.array((s * q[0], q[1], q[2])) for q in L[side]]
+
+        def trouser(p):
+            d = union(capsule(p, ha, hb, 0.098, 0.076), capsule(p, hb, hc, 0.076, 0.082), 0.05)
+            d = d + 0.007 * np.sin(p[..., 2] * 60 + noise(p, 6, seed) * 3.5) * smooth(p[..., 2], 0.62, 0.12)
+            d = d + noise(p, 9, seed + 6) * 0.007
+            d = np.maximum(d, 0.095 - p[..., 2] + noise(p, 30, seed + 7) * 0.02)
+            return cut(d, capsule(p, hc + (hb - hc) * 0.35, hc - (hb - hc) * 0.2, 0.060), 0.0)
+
+        pts = np.array([ha, hb, hc])
+        sculpt('Leg' + side, trouser, pts.min(0) - 0.13, pts.max(0) + 0.13, 0.0085 * v, 1400, [trousers], None, bend_weights('Leg' + side, 'Shin' + side, hb[2], 0.06))
+
+        def shoe(p):
+            d = capsule(p, hb - (hb - hc) * 0.05, (hc[0], hc[1], 0.10), 0.030, 0.026)
+            d = union(d, ellipsoid(p, hb + (hc - hb) * 0.5, (0.036, 0.036, 0.05)), 0.02)
+            d = union(d, capsule(p, (hc[0], hc[1], 0.09), (hc[0], hc[1] - 0.01, 0.055), 0.046, 0.050), 0.02)
+            d = union(d, ellipsoid(p, (hc[0] + s * 0.012, hc[1] + 0.105, 0.048), (0.052, 0.125, 0.048)), 0.035)
+            return np.maximum(d, 0.003 - p[..., 2]) + noise(p, 16, seed + 8) * 0.003
+
+        sculpt('Shoe' + side, shoe, (hc[0] - 0.10, hc[1] - 0.12, -0.02), (hc[0] + 0.10, hc[1] + 0.28, hb[2] + 0.05), 0.0065 * v, 1700, [m['dark'], skinny], lambda q: np.where(q[:, 2] < 0.13, 0, 1), 'Foot' + side)
+
+    c = np.array([0, 0.135, 1.775])
+
+    def neck(p):
+        d = capsule(p, (0, 0.02, 1.26), (0, 0.10, 1.70), 0.044, 0.036)
+        for i in range(9):  # vertebrae
+            t = i / 8
+            d = union(d, ellipsoid(p, (0, 0.02 + 0.08 * t - 0.026, 1.28 + 0.40 * t), (0.024, 0.030, 0.016)), 0.012)
+        for k in (-1, 1):  # sinews
+            d = union(d, capsule(p, (k * 0.034, 0.05, 1.26), (k * 0.022, 0.135, 1.69), 0.011, 0.008), 0.008)
+        return d + noise(p, 30, 60) * 0.003
+
+    sculpt('Neck', neck, (-0.10, -0.10, 1.18), (0.10, 0.22, 1.76), 0.0062 * v, 2200, [skinny], None, 'Neck')
+    tube('Collar', [(0.082 * math.cos(a), 0.065 + 0.078 * math.sin(a), 1.555 - 0.018 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 17)], 0.019, [shirt], 'Spine', 7, False)
+
+    # The thing behind the mask: a narrow skull that is almost only mouth
+    def skull(p):
+        d = ellipsoid(p, c + (0, -0.012, 0.030), (0.083, 0.100, 0.112))
+        d = union(d, ellipsoid(p, c + (0, 0.045, -0.005), (0.055, 0.060, 0.050)), 0.03)
+        for s in (-1, 1):
+            d = cut(d, ellipsoid(p, c + (s * 0.036, 0.092, 0.052), (0.021, 0.030, 0.017)), 0.012)
+        d = cut(d, ellipsoid(p, c + (0, 0.075, -0.050), (0.056, 0.085, 0.040)), 0.012)
+        return d + noise(p, 26, 61) * 0.004 + cracks(p, 13, 0.008, 62, 0.05, 0.4)
+
+    sculpt('Skull', skull, c - (0.12, 0.14, 0.13), c + (0.12, 0.15, 0.17), 0.0050 * v, 4200, [skinny, m['flesh']], lambda q: np.where((q[:, 2] < c[2] - 0.018) & (q[:, 1] > c[1] - 0.005), 1, 0), 'Head')
+
+    def jaw(p):
+        d = union(capsule(p, c + (-0.062, -0.005, -0.055), c + (-0.030, 0.095, -0.090), 0.020, 0.018), capsule(p, c + (0.062, -0.005, -0.055), c + (0.030, 0.095, -0.090), 0.020, 0.018), 0.01)
+        d = union(d, capsule(p, c + (-0.030, 0.095, -0.090), c + (0.030, 0.095, -0.090), 0.020), 0.012)
+        d = union(d, ellipsoid(p, c + (0, 0.035, -0.098), (0.055, 0.070, 0.014)), 0.02)
+        return d + noise(p, 26, 63) * 0.003
+
+    sculpt('Jaw', jaw, c - (0.12, 0.06, 0.15), c + (0.12, 0.14, 0.0), 0.0050 * v, 1900, [skinny, m['flesh']], lambda q: np.where(np.abs(q[:, 0]) < 0.034, 1, 0), 'Jaw')
+    rng = np.random.default_rng(66)
+    for row, (n, reach) in enumerate(((13, 1.0), (9, 0.74))):
+        for i in range(n):
+            a = (i / (n - 1) - 0.5) * 2.5
+            x, y = math.sin(a) * 0.056 * reach, 0.028 + math.cos(a) * 0.080 * reach
+            long = rng.uniform(0.034, 0.062) * (1.15 if abs(a) < 0.9 else 0.8)
+            up, low = c + (x, y, -0.012), c + (x * 0.94, y - 0.002, -0.082)
+            tooth(up, up + (x * 0.10, 0.010, -long), 0.0058, [m['bone']], 'Head', 0.006)
+            tooth(low, low + (x * 0.10, 0.010, long), 0.0058, [m['bone']], 'Jaw', 0.006)
+    tube('Tongue', [c + (0.010 * math.sin(t * 6), -0.02 + 0.10 * t, -0.080 + 0.012 * math.sin(t * 4)) for t in np.linspace(0, 1, 8)], [0.020, 0.026, 0.026, 0.024, 0.020, 0.015, 0.010, 0.003], [m['flesh']], 'Jaw', 10)
+    for s in (-1, 1):
+        ball('Eye', c + (s * 0.036, 0.072, 0.052), 0.0135, [glow], 'Head', None, 14)
+
+    # The mask, in two halves with a jagged edge
+    def shell(p):
+        q = p - vec(*c)
+        d = ellipsoid(p, c + (0, 0.004, 0.006), (0.108, 0.122, 0.146))
+        d = union(d, ellipsoid(p, c + (0, 0.054, -0.066), (0.070, 0.084, 0.082)), 0.04)
+        d = union(d, capsule(p, c + (0, 0.118, 0.042), c + (0, 0.142, 0.000), 0.010, 0.017), 0.022)
+        for s in (-1, 1):
+            d = union(d, ellipsoid(p, c + (s * 0.052, 0.086, -0.008), (0.032, 0.026, 0.026)), 0.03)
+        d = np.abs(d) - 0.0052
+        d = np.maximum(d, -(q[..., 1] + 0.030) + noise(p, 24, 71) * 0.012)
+        for s in (-1, 1):
+            d = cut(d, ellipsoid(p, c + (s * 0.041, 0.115, 0.046), (0.0185, 0.05, 0.0085)), 0.004)
+        return d
+
+    smile = lambda q: 0.004 + 9.0 * (q[:, 0] - c[0]) ** 2
+    def paint(q):
+        z = q[:, 2] - c[2]
+        x = np.abs(q[:, 0])
+        front_ = q[:, 1] > c[1] + 0.05
+        mouth = front_ & (np.abs(z + 0.060 - smile(q)) < 0.0075 * (1 - (x / 0.056) ** 2)) & (x < 0.055)
+        cheek = front_ & (np.hypot(x - 0.062, z + 0.012) < 0.019)
+        brow = front_ & (np.abs(z - 0.076 + 5 * (x - 0.042) ** 2) < 0.0038) & (np.abs(x - 0.042) < 0.024)
+        return np.where(mouth, 2, np.where(cheek, 1, np.where(brow, 3, 0)))
+
+    for s, side in ((1, 'R'), (-1, 'L')):
+        half = lambda p, s=s: np.maximum(shell(p), -(p[..., 0] * s) + 0.0012 + noise(p * vec(0, 1, 1), 46, 73) * 0.006)
+        lo, hi = c - (0.14, 0.06, 0.18), c + (0.14, 0.19, 0.18)
+        if s > 0:
+            lo[0] = -0.012
+        else:
+            hi[0] = 0.012
+        sculpt('Mask' + side, half, lo, hi, 0.0038 * v, 3000, [mask, blush, lips, m['dark']], paint, 'Mask' + side)
+
+    # An officer's cap that sits askew
+    tilt = place(c + (0.012, -0.018, 0.108), x=-7, y=13)
+    lathe('Cap', [(0.0, 0.092), (0.10, 0.090), (0.152, 0.072), (0.158, 0.060), (0.120, 0.036), (0.116, 0.0), (0.108, 0.0), (0.108, 0.03)], [cloth], 'Head', tilt, 34, rough_disc(81, 0.006))
+    lathe('Band', [(0.1185, 0.004), (0.1215, 0.006), (0.1215, 0.030), (0.1185, 0.032)], [lips], 'Head', tilt, 34)
+    visor = [(0.118 * math.sin(a), 0.118 * math.cos(a), 0.004) for a in np.linspace(-1.05, 1.05, 13)] + [((0.118 + 0.062 * math.cos(a / 1.05 * 1.45)) * math.sin(a), (0.118 + 0.062 * math.cos(a / 1.05 * 1.45)) * math.cos(a), -0.020) for a in np.linspace(-1.05, 1.05, 13)]
+    pts = [tuple(tilt @ Vector(q)) for q in visor]
+    pts += [(x, y, z - 0.004) for x, y, z in pts]
+    faces = [(i, i + 1, i + 14, i + 13) for i in range(12)] + [(i + 26, i + 39, i + 40, i + 27) for i in range(12)] + [(i + 13, i + 14, i + 40, i + 39) for i in range(12)]
+    add_mesh('Visor', pts, faces, [m['dark']], None, 'Head')
+    ball('Emblem', tuple(tilt @ Vector((0, 0.124, 0.040))), 0.015, [brass], 'Head', None, 12)
+
+    bones = {'Root': ((0, 0, 0.98), (0, 0, 1.10), None), 'Spine': ((0, 0, 1.08), (0, 0.03, 1.45), 'Root'), 'Neck': ((0, 0.04, 1.42), (0, 0.10, 1.66), 'Spine'),
+             'Head': ((0, 0.10, 1.68), (0, 0.10, 1.90), 'Neck'), 'Jaw': (tuple(c + (0, -0.02, -0.045)), tuple(c + (0, 0.09, -0.09)), 'Head')}
+    for side, s in (('R', 1), ('L', -1)):
+        bones['Mask' + side] = (tuple(c + (s * 0.106, 0.0, 0.0)), tuple(c + (s * 0.106, 0.0, 0.12)), 'Head')
+        bones.update(arm_bones(side, *A[side]))
+        bones.update(leg_bones(side, *L[side]))
+        w = np.array((s * A[side][2][0], A[side][2][1], A[side][2][2]))
+        bones['Hand' + side] = (tuple(w), tuple(w + (0, 0, -0.12)), 'Fore' + side)
+        f = np.array((s * L[side][2][0], L[side][2][1], L[side][2][2]))
+        bones['Foot' + side] = (tuple(f), tuple(f + (0, 0.12, 0)), 'Shin' + side)
+    return bones
+
+
+BUILD = {'Mimic': mimic, 'Bubu': bubu, 'Kucing': kucing, 'Dino': dino, 'Raja': raja, 'Ulat': ulat, 'UlatSegment': ulat_segment}
 
 
 def main():
@@ -824,15 +1030,15 @@ def main():
         shots = {'full': ((0, 0, top * 0.5), top * 2.1, 18), 'face': ((0, 0.1, top * 0.835), top * 0.75, -14)}
         for label, (target, dist, yaw) in shots.items():
             preview(os.path.join(PREVIEW, NAME + '_' + label + '.png'), target, dist, yaw, 560 if DRAFT else 720)
-        if NAME == 'Bubu':
-            for label, seconds, pose in animate.ACTIONS:
-                animate.apply(arm_obj, pose(seconds * {'Idle_Twitch': 0.24, 'Jumpscare_Attack': 0.5}.get(label, 0.30)))
-                preview(os.path.join(PREVIEW, label + '.png'), (0, 0.3, 1.1), 4.6, 32, 480)
+        if NAME in animate.SETS:
+            for label, seconds, pose in animate.SETS[NAME]:
+                animate.apply(arm_obj, pose(seconds * {'Idle_Twitch': 0.24, 'Jumpscare_Attack': 0.5, 'Transform_Reveal': 0.62, 'Mimic_Attack': 0.5}.get(label, 0.30)))
+                preview(os.path.join(PREVIEW, label + '.png'), (0, 0.3, 1.1), 4.6 if NAME == 'Bubu' else 5.6, 32, 480)
             animate.rest(arm_obj)
     if DRAFT:
         return
-    if NAME == 'Bubu':
-        animate.add_actions(arm_obj)
+    if NAME in animate.SETS:
+        animate.add_actions(arm_obj, animate.SETS[NAME])
     bake(body, skins, os.path.join(OUT, 'Textures'), FILES.get(NAME, 'Mascot' + NAME))
     body.data.materials.clear()
     body.data.materials.append(bpy.data.materials.new('Mascot'))

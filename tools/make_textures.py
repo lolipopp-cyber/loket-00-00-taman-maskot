@@ -1,6 +1,6 @@
 """Paints the tileable PBR textures, posters and HUD art. Needs numpy and pillow.
 
-python tools/make_textures.py [world] [posters FACE.png] [ui]
+python tools/make_textures.py [world] [posters FACE.png] [ui] [caught]
 World files: NAME_albedo.png, NAME_normal.png, NAME_mask.png (metallic in red, smoothness in alpha).
 """
 import os
@@ -313,30 +313,79 @@ def ui():
     y = np.abs(np.arange(h)[:, None] / (h - 1) - 0.5) * 2
     x = np.arange(l)[None] / (l - 1)
     rgba((1, 1, 1), step(-(y + (f - 0.5) * 0.9), -0.92, -0.68) * step(np.minimum(x, 1 - x) * 40 + (f - 0.5) * 2, 0.0, 0.8) * (0.70 + 0.3 * step(f, 0.35, 0.5))).save(os.path.join(UI, 'brush.png'))
-    # Scratches and dirt for the caught screen
     s = 1024
-    im = Image.new('L', (s, s // 2), 0)
-    d = ImageDraw.Draw(im)
-    rng = np.random.default_rng(9)
-    for _ in range(4):  # claw marks
-        x0, y0, a = rng.uniform(100, 800), rng.uniform(20, 160), rng.uniform(0.9, 1.4)
-        for k in range(4):
-            p = np.array([x0 + k * 34, y0 + abs(k - 1.5) * 16])
-            for i in range(26):
-                q = p + np.array([np.cos(a), np.sin(a)]) * 11 + rng.normal(0, 0.8, 2)
-                d.line([tuple(p), tuple(q)], int(170 * np.sin((i + 1) / 27 * np.pi) + 60), max(1, int(6 * np.sin((i + 1) / 27 * np.pi))))
-                p = q
-    for _ in range(170):
-        p, a = rng.uniform(0, s, 2) * [1, 0.5], rng.uniform(1.2, 1.9)
-        l2 = rng.uniform(8, 120)
-        d.line([tuple(p), tuple(p + np.array([np.cos(a), np.sin(a)]) * l2)], int(rng.integers(20, 90)), 1)
-    mark = np.asarray(im, np.float32) / 255 * (0.4 + 0.9 * fbm(s, 60, 321, 1.0)[:s // 2])
-    rgba(paper, mark).save(os.path.join(UI, 'scratches.png'))
     # A dirty vignette
     y, x = np.mgrid[0:s // 2, 0:s].astype(np.float32)
     r = np.hypot((x / s - 0.5) * 1.75, (y / (s // 2) - 0.5) * 1.75)
     rgba((1, 1, 1), step(r + (fbm(s, 7, 331, 1.6)[:s // 2] - 0.5) * 0.4, 0.62, 1.25)).save(os.path.join(UI, 'vignette.png'))
     print('ui')
+
+
+def caught():
+    """Art of the caught screen: four gouges at the edges, the title in dried blood, a rusty line and soft smoke."""
+    w, h, k = 1536, 768, 2
+    noise = np.asarray(Image.fromarray((fbm(1024, 70, 341, 1.0) * 255).astype(np.uint8)).resize((w, w), Image.BICUBIC), np.float32)[:h] / 255
+    rng = np.random.default_rng(21)
+    cut, lip = Image.new('L', (w * k, h * k), 0), Image.new('L', (w * k, h * k), 0)
+    # start, end, half width in pixels: two on the left, two on the right
+    for a, b, width in (((-30, 70), (250, 560), 9), ((60, -30), (330, 400), 7), ((1575, 130), (1270, 640), 10), ((1500, -30), (1215, 470), 7)):
+        a, b = np.array(a, float), np.array(b, float)
+        side = np.array([-(b - a)[1], (b - a)[0]]) / np.hypot(*(b - a))
+        t = np.linspace(0, 1, 90)
+        drift = np.convolve(rng.normal(0, 1, 90 + 14), np.ones(15) / 15, 'valid') * 10
+        middle = a + (b - a) * t[:, None] + side * (np.sin(t * np.pi) * 26 + drift)[:, None]
+        half = width * np.sin(np.pi * np.clip(t, 0.02, 1) ** 0.75) ** 0.8 * (1 + np.convolve(rng.normal(0, 0.5, 94), np.ones(5) / 5, 'valid'))
+        def shape(grow):
+            r = np.maximum(half * grow, 0)[:, None] * side
+            return [tuple(p * k) for p in np.vstack([middle + r, (middle - r)[::-1]])]
+        ImageDraw.Draw(lip).polygon(shape(1.45), 255)
+        ImageDraw.Draw(cut).polygon(shape(1.0), 255)
+    cut, lip = (np.asarray(i.resize((w, h), Image.LANCZOS), np.float32) / 255 for i in (cut, lip))
+    lip = np.clip(lip - cut, 0, 1) * step(noise, 0.38, 0.62)
+    glow = np.asarray(Image.fromarray((cut * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(9)), np.float32) / 255
+    rgb = mix(mix(np.ones((h, w, 3), np.float32) * col('1a0202'), col('050101'), cut), col('8a6a5c'), lip)
+    Image.fromarray((np.clip(np.dstack([rgb, np.maximum(np.maximum(cut * 0.96, lip * 0.75), glow * 0.55)]), 0, 1) * 255).astype(np.uint8), 'RGBA').save(os.path.join(UI, 'scratches.png'))
+
+    # Title. The letters are worn away by noise and run a little at the bottom.
+    w, h = 1536, 320
+    font = ImageFont.truetype(os.path.join(UI, 'Title.ttf'), 210)
+    im = Image.new('L', (w, h), 0)
+    d = ImageDraw.Draw(im)
+    word, gap = 'TERTANGKAP', 30
+    x = (w - sum(font.getlength(c) for c in word) - gap * (len(word) - 1)) / 2
+    top = (h - 210) / 2 - 18
+    for c in word:
+        d.text((x, top), c, 255, font)
+        x += font.getlength(c) + gap
+    base = np.asarray(im) > 128
+    foot = np.nonzero(base.any(1))[0][-1]
+    for _ in range(15):  # thin runs of blood
+        c = rng.choice(np.nonzero(base[foot - 3])[0])
+        length, r = rng.uniform(10, 48), rng.uniform(1.0, 2.4)
+        d.polygon([(c - r * 1.8, foot - 6), (c + r * 1.8, foot - 6), (c + r, foot + length * 0.5), (c, foot + length), (c - r, foot + length * 0.5)], 255)
+    fine, big = fbm(w, 190, 351, 0.9)[:h], fbm(w, 26, 352, 1.5)[:h]
+    soft = np.asarray(im.filter(ImageFilter.GaussianBlur(2.2)), np.float32) / 255
+    ink = step(soft + (fine - 0.5) * 0.42, 0.42, 0.56) * (1 - 0.75 * step(big * 0.6 + fine * 0.4, 0.60, 0.70))
+    y = np.linspace(0, 1, h)[:, None]
+    rgb = mix(np.ones((h, w, 3), np.float32) * col('a3120c'), col('4a0504'), np.clip((y - 0.25) * 1.3 + (big - 0.5) * 0.9, 0, 1))
+    dark = np.asarray(im.filter(ImageFilter.GaussianBlur(13)), np.float32) / 255
+    near = np.asarray(im.filter(ImageFilter.GaussianBlur(4)), np.float32) / 255
+    under = np.clip(np.roll(near, 5, 0) * 0.9 + dark * 1.1, 0, 0.94)
+    alpha = ink + under * (1 - ink)
+    Image.fromarray((np.clip(np.dstack([rgb * (ink / np.maximum(alpha, 1e-3))[..., None], alpha]), 0, 1) * 255).astype(np.uint8), 'RGBA').save(os.path.join(UI, 'caught_title.png'))
+
+    # A thin rusty line that breaks up towards its ends
+    w, h = 512, 16
+    n = fbm(512, 60, 361, 1.0)[:h]
+    x = np.linspace(-1, 1, w)[None]
+    y = np.abs(np.arange(h)[:, None] - 7.5 + (n[8:9] - 0.5) * 3)
+    line = step(-y, -2.4, -0.8) * step(1 - np.abs(x) + (n - 0.5) * 0.5, 0.02, 0.35) * (0.55 + 0.45 * step(n, 0.36, 0.52))
+    rgba((1, 1, 1), line).save(os.path.join(UI, 'rust_line.png'))
+    # Soft darkness behind a word
+    y, x = np.mgrid[0:128, 0:512].astype(np.float32)
+    r = np.hypot((x / 511 - 0.5) * 2, (y / 127 - 0.5) * 2)
+    rgba((1, 1, 1), step(-r, -1, -0.05)).save(os.path.join(UI, 'smoke.png'))
+    print('caught')
 
 
 if __name__ == '__main__':
@@ -348,3 +397,5 @@ if __name__ == '__main__':
         posters(todo[todo.index('posters') + 1])
     if 'ui' in todo:
         ui()
+    if 'caught' in todo or 'ui' in todo:
+        caught()

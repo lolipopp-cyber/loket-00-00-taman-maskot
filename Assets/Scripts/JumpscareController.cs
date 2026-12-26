@@ -20,7 +20,7 @@ public class JumpscareController : MonoBehaviour
         set => PlayerPrefs.SetFloat("flash", value);
     }
 
-    Monster monster;
+    IHunter monster;
     Light strobe;
     Vector3 eye;
     Quaternion bodyFrom, bodyTo, viewFrom;
@@ -29,7 +29,7 @@ public class JumpscareController : MonoBehaviour
     public bool Running => monster != null;
     public bool Finished => Running && age >= Length;
 
-    public void Begin(Monster attacker)
+    public void Begin(IHunter attacker)
     {
         monster = attacker;
         age = 0f;
@@ -38,7 +38,7 @@ public class JumpscareController : MonoBehaviour
         eye = player.cam.transform.localPosition;
         viewFrom = player.cam.transform.localRotation;
         bodyFrom = bodyTo = player.transform.rotation;
-        Vector3 to = attacker.transform.position - player.transform.position;
+        Vector3 to = attacker.Body.position - player.transform.position;
         to.y = 0f;
         // The player is turned to the mascot, so it never comes through a wall.
         if (to.sqrMagnitude > 0.01f) bodyTo = Quaternion.LookRotation(to);

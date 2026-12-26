@@ -25,6 +25,8 @@ public class ShiftData
     public const int SpeedrunStep = 26;
 
     public LayerInfo[] layers;
+    /// <summary>The second night has its own area with the fuse puzzle.</summary>
+    public LayerInfo nightTwo;
     public Riddle[] riddles;
 
     public static ShiftData Parse(string json) => JsonUtility.FromJson<ShiftData>(json);
@@ -33,6 +35,9 @@ public class ShiftData
     public static int SeasonIndex(int shift) => (shift - 1) * 12 / LastShift;
     public static int ShiftSeed(int runSeed, int shift) => unchecked(runSeed * 486187739 + shift * 7919);
     public static int NextShift(int shift, bool speedrun) => Mathf.Min(LastShift, shift + (speedrun ? SpeedrunStep : 1));
+
+    /// <summary>1 for the first night that is played. A speedrun skips shifts, so its second night is shift 27.</summary>
+    public static int NightNumber(int shift, bool speedrun) => speedrun ? (shift - 1) / SpeedrunStep + 1 : shift;
 
     /// <summary>GDD: a wrong answer in the schedule graveyard costs one season.</summary>
     public static int SeasonBack(int shift) => Mathf.Max(1, shift - (LastShift / 12));

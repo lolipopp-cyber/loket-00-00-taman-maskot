@@ -71,6 +71,6 @@ public class AudioBank : MonoBehaviour
             if (on && !source.isPlaying) source.Play();
             else if (!on && source.volume <= 0f && source.isPlaying) source.Stop();
         }
-        hum.volume = playing == "music_game" ? 0.15f : 0.05f;
+        hum.volume = playing == "music_game" ? 0.32f : 0.12f;
     }
 }

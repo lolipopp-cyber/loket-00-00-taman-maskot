@@ -2,7 +2,11 @@
 
 Game horror first-person dengan teka-teki absurd, noise stealth, dan kejar-kejaran. Semua musuh adalah maskot. Desain lengkap ada di [story/LOKET_00_00_TAMAN_MASKOT_GDD.md](story/LOKET_00_00_TAMAN_MASKOT_GDD.md).
 
-![Menu utama](docs/menu.jpg)
+![Menu utama](docs/screenshots/menu.jpg)
+
+![Lobi](docs/screenshots/map_lobby.jpg)
+
+![Kejaran](docs/screenshots/map_chase.jpg)
 
 ## Kontrol
 
@@ -11,6 +15,7 @@ Game horror first-person dengan teka-teki absurd, noise stealth, dan kejar-kejar
 | WASD, mouse | Gerak, melihat |
 | Shift | Lari (berisik) |
 | Ctrl atau C | Jongkok (senyap) |
+| Spasi | Lompat, lewati video |
 | E | Interaksi, tahan untuk tuas, sembunyi di loker |
 | F | Senter |
 | Esc | Jeda, tutup terminal |
@@ -50,15 +55,21 @@ Butuh modul Android Build Support, SDK/NDK, dan OpenJDK. Dari editor, pilih **Lo
 | `Assets/Scripts/GameInput.cs`, `TouchControls.cs` | Input PC dan kontrol sentuh Android |
 | `Assets/Scripts/NoiseSystem.cs` | Kebisingan dari gerakan pemain |
 | `Assets/Scripts/Monster.cs`, `MonsterFactory.cs` | AI pengejar dan bentuk lima maskot |
+| `Assets/Scripts/TamanMission.cs`, `MapHunter.cs`, `TapePlayer.cs` | Mode CERITA: misi, Bubu dan Penyamar dengan NavMesh, video VHS |
+| `Assets/Editor/MapSetup.cs`, `MapCheck.cs` | Membuat scene `TamanMaskot` (material, NavMesh, occlusion culling) dan mengecek rutenya |
+| `tools/blender/build_map.py`, `build_mascots.py` | Model map empat zona dan semua maskot |
+| `tools/make_vhs.py` | Dua video VHS dari gambar `ArtStudio.FilmTapes` |
 | `Assets/Scripts/Puzzle.cs`, `Interactables.cs` | Teka-teki dan pemicunya |
 | `Assets/Scripts/SaveShift.cs` | Save file |
 | `Assets/Scripts/Maze.cs`, `Level.cs` | Denah prosedural dari seed |
 | `Assets/Data/layers.json` | Data tujuh lapisan dan teka-teki lore |
 | `Assets/Scripts/HudUI.cs`, `UiKit.cs`, `MenuStage.cs` | Semua layar dan panggung menu |
-| `Assets/Audio`, `Assets/Textures` | Musik (`tools/make_music.py`), suara (ffmpeg), dan tekstur (ImageMagick) buatan sendiri |
+| `Assets/Audio`, `Assets/Textures` | Musik buatan sendiri (`tools/make_music.py`), suara dari rekaman CC0 (`tools/mix_sfx.py`), dan tekstur |
 | `Assets/Icon` | Ikon aplikasi, dirender lewat **Loket > Render Ikon** |
 
 ## Lisensi aset pihak ketiga
 
 - Font Bebas Neue dan Special Elite: lisensi ada di `Assets/Resources/UI`.
+- Tekstur `Assets/Textures/PBR_2K`: Poly Haven, CC0. Daftarnya ada di `CREDITS.md` di folder itu.
+- Rekaman suara: OpenGameArt, CC0. Daftarnya ada di `tools/audio_src/CREDITS.md`.
 - Ikon tombol: Material Design Icons (Apache 2.0).

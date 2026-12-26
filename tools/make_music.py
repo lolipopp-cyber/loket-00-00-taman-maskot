@@ -37,9 +37,20 @@ class Track:
                 cycles = round(freq * (i + 1) * self.n / SR) + ch  # one cycle apart: slow stereo beating
                 out += h * np.sin(2 * np.pi * cycles * t + i)
             swell = 1 - depth + depth * np.sin(2 * np.pi * wobble_cycles * t + ch)
-            self.dry[ch] += out * swell * gain
+            self.dry[ch] += out * swell * gain * 0.5  # the wind carries the rest
 
-    def render(self, room, peak=0.8):
+    def wind(self, gain, low=35, high=330):
+        """Air in a long corridor. Built in the frequency domain, so it loops."""
+        freqs = np.fft.rfftfreq(self.n, 1 / SR)
+        shape = 1 / (1 + (low / np.maximum(freqs, 1)) ** 4) / (1 + (freqs / high) ** 3)
+        t = np.arange(self.n) / self.n
+        for ch in range(2):
+            air = np.fft.irfft(shape * np.exp(2j * np.pi * rng.random(len(freqs))), self.n)
+            gust = 0.6 + 0.25 * np.sin(2 * np.pi * 3 * t + ch) + 0.15 * np.sin(2 * np.pi * 7 * t + 2 * ch)
+            self.dry[ch] += air / air.std() * gust * gain
+
+    def render(self, room, peak=0.8, cut=3400):
+        """cut is the low-pass frequency that takes the edge off the synthesizer."""
         out = np.empty_like(self.dry)
         for ch in range(2):
             ir = rng.standard_normal(self.n) * np.exp(-np.arange(self.n) / SR / room)
@@ -48,6 +59,8 @@ class Track:
             spectrum *= 1 / (1 + (freqs / 1800) ** 2)  # dark room
             spectrum /= np.sqrt(np.mean(np.abs(spectrum) ** 2)) + 1e-9
             out[ch] = self.dry[ch] + 0.9 * np.fft.irfft(np.fft.rfft(self.wet[ch]) * spectrum, self.n)
+        soften = 1 / np.sqrt(1 + (np.fft.rfftfreq(self.n, 1 / SR) / cut) ** 4)
+        out = np.fft.irfft(np.fft.rfft(out) * soften, self.n)
         out -= out.mean(axis=1, keepdims=True)
         out = np.tanh(out / np.percentile(np.abs(out), 99.7) * 0.9)
         return out / np.abs(out).max() * peak
@@ -204,7 +217,8 @@ def menu():
         tr.add(at + 0.26, boom(41, 0.10), level * 0.7, 0, 0.1)
         at += gap
         gap = max(0.62, gap * 0.985)
-    return tr.render(2.6, 0.8)
+    tr.wind(0.05)
+    return tr.render(3.2, 0.8, 3800)
 
 
 def ambience():
@@ -232,7 +246,8 @@ def ambience():
         gain = 0.16 + 0.12 * np.sin(2 * np.pi * i / 24)
         tr.add(i * 3, boom(46, 0.13), gain, 0, 0.2)
         tr.add(i * 3 + 0.32, boom(40, 0.11), gain * 0.7, 0, 0.2)
-    return tr.render(2.4, 0.7)
+    tr.wind(0.09)
+    return tr.render(3.6, 0.7, 2600)
 
 
 def chase():
@@ -260,7 +275,8 @@ def chase():
         tr.add(bar * 4 * beat, shriek(72 + bar / 2, 96 + bar / 2, beat * 16), 0.20, 0, 0.35)
         tr.add((bar + 4) * 4 * beat, boom(36, 0.8), 0.8, 0, 0.3)
         tr.add((bar + 2) * 4 * beat, choir((74, 75, 80, 81), beat * 8, 'a', 1.5), 0.26, 0.2 * (-1) ** bar, 0.5)
-    return tr.render(0.7, 0.85)
+    tr.wind(0.05, 30, 200)
+    return tr.render(1.5, 0.85, 2900)
 
 
 def save(name, audio, folder, ffmpeg):

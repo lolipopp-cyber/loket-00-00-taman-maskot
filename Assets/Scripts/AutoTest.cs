@@ -19,7 +19,7 @@ public class AutoTest : MonoBehaviour
         if (Array.IndexOf(args, "-autotest") < 0) { enabled = false; return; }
         int s = Array.IndexOf(args, "-shots");
         if (s >= 0 && s + 1 < args.Length) shots = args[s + 1];
-        SaveShift.FileName = "autotest-save.json";
+        SaveShift.Key = "autotest-save";
         Application.logMessageReceived += (text, trace, type) =>
         {
             if (type == LogType.Exception || type == LogType.Error) Finish(false, text + "\n" + trace);
@@ -89,6 +89,17 @@ public class AutoTest : MonoBehaviour
                 t.Interact(game);
                 if (game.State == GameState.Puzzle) game.Submit(t.puzzle.answer);
                 if (!t.solved) { Finish(false, "Jawaban benar ditolak: " + t.puzzle.kind); yield break; }
+            }
+            var panel = game.level.fuseBox;
+            if (panel != null)
+            {
+                foreach (var fuse in panel.fuses.ToArray())
+                {
+                    yield return GoTo(fuse.cell);
+                    fuse.Interact(game);
+                }
+                yield return GoTo(panel.cell);
+                while (!panel.Powered) panel.Interact(game);
             }
             yield return GoTo(game.level.exit.cell);
             game.player.botVelocity = null;

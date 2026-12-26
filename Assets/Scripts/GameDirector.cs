@@ -2,20 +2,25 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
 
-public enum GameState { Menu, Playing, Puzzle, VoiceCode, Paused, Jumpscare, Caught, Credits, Ending }
+public enum GameState { Menu, Playing, Puzzle, VoiceCode, Paused, Jumpscare, Caught, Credits, Ending, Video }
 
 /// <summary>Runs the shift loop: load, solve, escape, advance, endings.</summary>
 [RequireComponent(typeof(SceneBootstrap))]
 public class GameDirector : MonoBehaviour
 {
     const float IdleLimit = 25f;
+    public const string StoryScene = "TamanMaskot", MenuScene = "Main";
 
     public TextAsset layersJson;
     public AudioBank sound;
     public PlayerController player;
+    /// <summary>Set in the TamanMaskot scene, which holds the story on the big map. Null in the 365 nights.</summary>
+    public TamanMission mission;
 
     [HideInInspector] public SceneBootstrap shift;
+    [HideInInspector] public HideSpotController hiding;
     public ShiftData data;
     public SaveData save;
     public GameState State { get; private set; }
@@ -24,7 +29,16 @@ public class GameDirector : MonoBehaviour
     public string Notice { get; private set; } = "";
     public bool TrueEnding { get; private set; }
     public float Sensitivity = 2f;
-    public LayerInfo Layer => data.layers[ShiftData.LayerIndex(shift.currentShift)];
+    public int Night => ShiftData.NightNumber(shift.currentShift, shift.testerSpeedrunMode);
+    /// <summary>The night with the dead exit and the fuse panel.</summary>
+    public bool FuseNight => Night == 2;
+    public LayerInfo Layer => FuseNight ? data.nightTwo : data.layers[ShiftData.LayerIndex(shift.currentShift)];
+    /// <summary>From night 2 on, Bubu reacts to running and to the torch.</summary>
+    public bool KeenBubu => Night >= 2 && Layer.monster == "Bubu";
+    public bool ExitReady => Remaining == 0 && (level.fuseBox == null || level.fuseBox.Powered);
+    public string ExitNeeds => Remaining > 0 ? Remaining + " terminal lagi" : "panel listrik mati";
+    /// <summary>The monster that matters most at the moment.</summary>
+    public IHunter Threat => mission != null ? mission.Nearest : level != null ? level.monster : null;
     /// <summary>The automated test ignores catches.</summary>
     public bool invincible;
     /// <summary>Contact shadows. Too expensive for phones.</summary>
@@ -44,6 +58,7 @@ public class GameDirector : MonoBehaviour
     {
         shift = GetComponent<SceneBootstrap>();
         jumpscare = GetComponent<JumpscareController>();
+        hiding = GetComponent<HideSpotController>();
         data = ShiftData.Parse(layersJson.text);
         Sensitivity = PlayerPrefs.GetFloat("sensitivity", 2f);
         AudioListener.volume = PlayerPrefs.GetFloat("volume", 0.8f);
@@ -51,7 +66,30 @@ public class GameDirector : MonoBehaviour
         SetState(GameState.Menu);
     }
 
-    void Start() => OpenStage();
+    void Start()
+    {
+        if (mission == null) { OpenStage(); return; }
+        save = new SaveData();
+        SetState(GameState.Playing);
+        mission.Begin();
+    }
+
+    /// <summary>The story on the big map has its own scene.</summary>
+    public void StartStory(bool fresh)
+    {
+        if (fresh) TamanMission.ClearSave();
+        Time.timeScale = 1f;
+        SceneManager.LoadScene(StoryScene);
+    }
+
+    /// <summary>Shows a VHS tape. The world waits until it ends.</summary>
+    public void WatchTape(TapePlayer tape)
+    {
+        // A broken file may already have ended.
+        if (tape.Running) SetState(GameState.Video);
+    }
+
+    public void FinishStory() => SetState(GameState.Ending);
 
     void OpenStage()
     {
@@ -141,6 +179,13 @@ public class GameDirector : MonoBehaviour
         if (Notice != "" && Time.time > noticeUntil) Notice = "";
         bool active = State == GameState.Playing || State == GameState.Puzzle;
         bool hunted = active && (shift.isBeingChased || Layer.monster == "Ulat");
+        if (State == GameState.Video)
+        {
+            sound.SetMusic("");
+            if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Space)) mission.video.Stop();
+            if (!mission.video.Running) SetState(GameState.Playing);
+            return;
+        }
         sound.SetMusic(State == GameState.Caught || State == GameState.Jumpscare ? "" : hunted ? "music_chase" : active || State == GameState.Paused || State == GameState.VoiceCode ? "music_game" : "music_menu");
 
         if (State == GameState.Jumpscare && jumpscare.Finished) SetState(GameState.Caught);
@@ -153,7 +198,7 @@ public class GameDirector : MonoBehaviour
             else if (State == GameState.Playing) SetPaused(true);
             else if (State == GameState.Paused) SetPaused(false);
         }
-        if (State != GameState.Playing) return;
+        if (State != GameState.Playing || mission != null) return;
 
         if (shift.currentShift == 1 && Time.time > nextBeep)
         {
@@ -174,6 +219,7 @@ public class GameDirector : MonoBehaviour
     public void ToMenu()
     {
         Time.timeScale = 1f;
+        if (mission != null) { SceneManager.LoadScene(MenuScene); return; }
         jumpscare.End();
         if (level != null) Destroy(level.gameObject);
         StopAllCoroutines();
@@ -264,18 +310,22 @@ public class GameDirector : MonoBehaviour
         if (terminal.puzzle.kind == "lever") checkpoint = terminal;
         ClosePuzzle();
         sound.Play("ding");
-        if (Remaining == 0)
-        {
-            level.exit.SetOpen();
-            Message("Semua terminal selesai. Pintu keluar terbuka!", 6f);
-        }
-        else Message("Terminal selesai. Sisa " + Remaining + ".");
+        if (!TryOpenExit()) Message(Remaining > 0 ? "Terminal selesai. Sisa " + Remaining + "." : "Terminal selesai. Pintu keluar masih tanpa listrik.");
+        return true;
+    }
+
+    /// <summary>Opens the exit when nothing is left to do.</summary>
+    public bool TryOpenExit()
+    {
+        if (!ExitReady) return false;
+        level.exit.SetOpen();
+        Message(level.fuseBox == null ? "Semua terminal selesai. Pintu keluar terbuka!" : "Listrik menyala. Pintu keluar terbuka!", 6f);
         return true;
     }
 
     public void UseExit()
     {
-        if (Remaining > 0) { sound.Play("door", 0.5f); return; }
+        if (!ExitReady) { sound.Play("door", 0.5f); return; }
         if (shift.currentShift == ShiftData.LastShift) SetState(GameState.VoiceCode);
         else FinishShift();
     }
@@ -307,16 +357,17 @@ public class GameDirector : MonoBehaviour
         SetState(GameState.Ending);
     }
 
-    public void Caught()
+    public void Caught(IHunter attacker = null)
     {
         if (invincible || State == GameState.Jumpscare || State == GameState.Caught) return;
         if (State == GameState.Puzzle) ClosePuzzle();
         if (beeps != null) StopCoroutine(beeps);
         beeps = null;
         Notice = "";
+        player.LeaveHiding();
         SetState(GameState.Jumpscare);
-        sound.Play("scream");
-        jumpscare.Begin(level.monster);
+        sound.Play(attacker is MimicHunter ? "mimic_bite" : "scream");
+        jumpscare.Begin(attacker ?? level.monster);
     }
 
     /// <summary>The button on the caught screen: back to the checkpoint, or to the start of the night.</summary>
@@ -324,6 +375,12 @@ public class GameDirector : MonoBehaviour
     {
         if (State != GameState.Caught) return;
         jumpscare.End();
+        if (mission != null)
+        {
+            mission.Retry();
+            SetState(GameState.Playing);
+            return;
+        }
         if (checkpoint == null) { LoadShift(shift.currentShift); return; }
 
         var ring = level.maze.Ring;

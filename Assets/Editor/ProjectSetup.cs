@@ -22,6 +22,7 @@ public static class ProjectSetup
         SetupMaterials();
         SetupPrefabs();
         SetupScene();
+        MapSetup.Build();
         AssetDatabase.SaveAssets();
         Debug.Log("ProjectSetup selesai");
     }
@@ -30,7 +31,7 @@ public static class ProjectSetup
     {
         PlayerSettings.companyName = "Taman Maskot";
         PlayerSettings.productName = "LOKET 00-00 Taman Maskot";
-        PlayerSettings.bundleVersion = "1.2.0";
+        PlayerSettings.bundleVersion = "2.0.0";
         PlayerSettings.colorSpace = ColorSpace.Linear;
         PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
         PlayerSettings.runInBackground = true;
@@ -38,7 +39,7 @@ public static class ProjectSetup
         if (icon != null) PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
     }
 
-    static T Replace<T>(T asset, string path) where T : Object
+    public static T Replace<T>(T asset, string path) where T : Object
     {
         AssetDatabase.DeleteAsset(path);
         AssetDatabase.CreateAsset(asset, path);
@@ -98,7 +99,7 @@ public static class ProjectSetup
     }
 
     const string World = "Assets/Textures/World/";
-    static readonly string[] Mascots = { "Bubu", "Kucing", "Ulat", "UlatSegment", "Dino", "Raja" };
+    static readonly string[] Mascots = { "Bubu", "Mimic", "Kucing", "Ulat", "UlatSegment", "Dino", "Raja" };
 
     static void SetupMaterials()
     {
@@ -143,9 +144,9 @@ public static class ProjectSetup
         AssetDatabase.SaveAssets();
     }
 
-    static string ModelName(string kind) => kind == "Bubu" ? "MascotEnemy" : "Mascot" + kind;
+    static string ModelName(string kind) => kind == "Bubu" ? "MascotEnemy" : kind == "Mimic" ? "MimicMascot" : "Mascot" + kind;
 
-    static T Load<T>(string path) where T : Object
+    public static T Load<T>(string path) where T : Object
     {
         var asset = AssetDatabase.LoadAssetAtPath<T>(path);
         if (asset == null) throw new FileNotFoundException(path);
@@ -210,10 +211,10 @@ public static class ProjectSetup
             var model = Object.Instantiate(Load<GameObject>("Assets/Models/" + ModelName(kind) + ".fbx"));
             foreach (var skin in model.GetComponentsInChildren<SkinnedMeshRenderer>()) skin.sharedMaterials = new[] { Saved("Mascot" + kind) };
             foreach (var old in model.GetComponentsInChildren<Animator>()) Object.DestroyImmediate(old);
-            if (kind == "Bubu")
+            if (kind == "Bubu" || kind == "Mimic")
             {
                 var animator = model.AddComponent<Animator>();
-                animator.runtimeAnimatorController = MascotAnimationSetup.Build();
+                animator.runtimeAnimatorController = kind == "Bubu" ? MascotAnimationSetup.Build() : MascotAnimationSetup.BuildMimic();
                 animator.applyRootMotion = false; // the AI moves the mascot
                 animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             }
@@ -241,6 +242,8 @@ public static class ProjectSetup
         mesh.RecalculateTangents();
         return mesh;
     }
+
+    static VolumeProfile profile;
 
     static VolumeProfile CreateProfile()
     {
@@ -274,6 +277,13 @@ public static class ProjectSetup
     }
 
     static void SetupScene()
+    {
+        var scene = CreateGame(out _);
+        EditorSceneManager.SaveScene(scene, ScenePath);
+    }
+
+    /// <summary>The objects that every scene needs: director, player, camera, UI and post-processing.</summary>
+    public static UnityEngine.SceneManagement.Scene CreateGame(out GameDirector game)
     {
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         RenderSettings.skybox = null;
@@ -316,13 +326,14 @@ public static class ProjectSetup
         player.flashlight.color = new Color(1f, 0.95f, 0.84f);
         player.flashlight.shadows = LightShadows.Soft;
 
-        var game = root.AddComponent<GameDirector>();
+        game = root.AddComponent<GameDirector>();
         game.layersJson = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/layers.json");
         game.sound = sound;
         game.player = player;
         game.ambientOcclusion = ambientOcclusion;
         player.game = game;
         root.AddComponent<JumpscareController>().game = game;
+        root.AddComponent<HideSpotController>().game = game;
         var noise = root.AddComponent<NoiseSystem>();
         noise.game = game;
         noise.shift = bootstrap;
@@ -331,9 +342,7 @@ public static class ProjectSetup
 
         var volume = new GameObject("Post Processing").AddComponent<Volume>();
         volume.isGlobal = true;
-        volume.sharedProfile = CreateProfile();
-
-        EditorSceneManager.SaveScene(scene, ScenePath);
-        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+        volume.sharedProfile = profile != null ? profile : profile = CreateProfile();
+        return scene;
     }
 }

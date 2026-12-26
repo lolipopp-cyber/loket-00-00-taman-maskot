@@ -61,20 +61,13 @@ public class Pickup : Interactable
     }
 }
 
-public class HideLocker : Interactable
-{
-    public override string Verb => "SEMBUNYI";
-    public override string Prompt => "[E] Sembunyi";
-    public override void Interact(GameDirector game) => game.player.Hide(this);
-}
-
 public class ExitDoor : Interactable
 {
     public GameDirector director;
     public Renderer lamp;
 
-    public override string Verb => director.Remaining > 0 ? "" : "KELUAR";
-    public override string Prompt => director.Remaining > 0 ? "Terkunci: " + director.Remaining + " terminal lagi" : "[E] Tutup shift";
+    public override string Verb => director.ExitReady ? "KELUAR" : "";
+    public override string Prompt => director.ExitReady ? "[E] Tutup shift" : "Terkunci: " + director.ExitNeeds;
     public override void Interact(GameDirector game) => game.UseExit();
     public void SetOpen() => lamp.sharedMaterial = Shapes.Mat(Color.green, 0.5f, 4f);
 }

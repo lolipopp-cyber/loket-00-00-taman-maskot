@@ -4,10 +4,11 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-/// <summary>Building blocks for the ticket-booth look. Sizes use a 720-high canvas.</summary>
+/// <summary>Building blocks for the UI: words on darkness, rust and dried blood. Sizes use a 720-high canvas.</summary>
 public static class UiKit
 {
     public static readonly Color Paper = new Color(0.93f, 0.87f, 0.72f);
+    public static readonly Color Bone = new Color(0.78f, 0.73f, 0.66f);
     public static readonly Color Ink = new Color(0.16f, 0.09f, 0.07f);
     public static readonly Color Blood = new Color(0.82f, 0.13f, 0.09f);
     public static readonly Color Amber = new Color(1f, 0.69f, 0.2f);
@@ -97,14 +98,38 @@ public static class UiKit
         shadow.effectDistance = new Vector2(2f, -2f);
     }
 
-    /// <summary>A paper ticket button. The ink label sits between the punched ends.</summary>
-    public static Button Ticket(Transform parent, Vector2 anchor, Vector2 position, Vector2 size, string label, Action onClick, int fontSize = 30)
+    /// <summary>The usual menu button: bone-white words, dark air and rust.</summary>
+    public static Button Choice(Transform parent, Vector2 anchor, Vector2 position, Vector2 size, string label, Action onClick, int fontSize = 30, bool left = false)
     {
-        var rect = Rect("Ticket " + label, parent, anchor, position, size);
-        var image = Image(rect, Color.white, Sprite("ticket", 62f), true);
-        image.pixelsPerUnitMultiplier = 160f / size.y;
-        Text(Fill("Label", rect, new Vector2(0.05f, 0f), new Vector2(0.95f, 0.96f)), label, fontSize, Ink, true);
-        return MakeButton(image, onClick);
+        var button = Whisper(parent, anchor, position, size, label, Bone, onClick);
+        var text = button.GetComponentInChildren<Text>();
+        text.fontSize = fontSize;
+        if (!left) return button;
+        text.alignment = TextAnchor.MiddleLeft;
+        text.rectTransform.offsetMin = new Vector2(16f, 0f);
+        var line = button.GetComponent<WhisperButton>().line.rectTransform;
+        line.anchorMin = line.anchorMax = line.pivot = Vector2.zero;
+        line.anchoredPosition = new Vector2(6f, 6f);
+        return button;
+    }
+
+    /// <summary>A word on soft darkness with a thin rusty line below. There is no box around it.</summary>
+    public static Button Whisper(Transform parent, Vector2 anchor, Vector2 position, Vector2 size, string label, Color color, Action onClick)
+    {
+        var rect = Rect("Whisper " + label, parent, anchor, position, size);
+        var image = Image(rect, new Color(0f, 0f, 0f, 0.6f), Sprite("smoke"), true);
+        var text = Text(Fill("Label", rect, new Vector2(0f, 0.16f), Vector2.one), label, 31, color, true);
+        Shadow(text);
+        var line = Rect("Line", rect, new Vector2(0.5f, 0f), new Vector2(0f, 9f), new Vector2(size.x * 0.62f, 5f));
+        var rust = Image(line, new Color(0.42f, 0.17f, 0.09f, 0.9f), Sprite("rust_line"));
+        var button = MakeButton(image, onClick);
+        button.transition = Selectable.Transition.None; // WhisperButton animates it
+        var motion = rect.gameObject.AddComponent<WhisperButton>();
+        motion.label = text;
+        motion.line = rust;
+        motion.back = image;
+        motion.normal = color;
+        return button;
     }
 
     /// <summary>A square enamel key for the number pad.</summary>

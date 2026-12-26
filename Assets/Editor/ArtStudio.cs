@@ -9,7 +9,7 @@ using UnityEngine.Rendering.Universal;
 using Object = UnityEngine.Object;
 
 /// <summary>Renders the app icon and still pictures of each screen. It never enters Play Mode.</summary>
-public static class ArtStudio
+public static partial class ArtStudio
 {
     const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
@@ -118,7 +118,7 @@ public static class ArtStudio
         var args = Environment.GetCommandLineArgs();
         string dir = args[Array.IndexOf(args, "-previewDir") + 1];
         Directory.CreateDirectory(dir);
-        SaveShift.FileName = "preview-save.json";
+        SaveShift.Key = "preview-save";
         EditorSceneManager.OpenScene("Assets/Scenes/Main.unity");
         var game = Object.FindFirstObjectByType<GameDirector>();
         var ui = game.GetComponent<HudUI>();
@@ -183,7 +183,7 @@ public static class ArtStudio
             else game.GetComponent<JumpscareController>().End();
             Shot(ui, game, state.ToString().ToLowerInvariant());
         }
-        File.Delete(Path.Combine(Application.persistentDataPath, SaveShift.FileName));
+        SaveShift.Delete();
         Debug.Log("ArtStudio previews done");
     }
 
@@ -191,7 +191,7 @@ public static class ArtStudio
     public static void RenderMascots()
     {
         ShaderUtil.allowAsyncCompilation = false;
-        SaveShift.FileName = "preview-save.json";
+        SaveShift.Key = "preview-save";
         EditorSceneManager.OpenScene("Assets/Scenes/Main.unity");
         var game = Object.FindFirstObjectByType<GameDirector>();
         var ui = game.GetComponent<HudUI>();
@@ -216,13 +216,13 @@ public static class ArtStudio
                 for (int i = 0; i < monster.segments.Length; i++) monster.segments[i].SetPositionAndRotation(monster.transform.position - monster.transform.forward * 1.3f * (i + 1), monster.transform.rotation);
             Shot(ui, game, "mascot_" + monster.kind);
         }
-        File.Delete(Path.Combine(Application.persistentDataPath, SaveShift.FileName));
+        SaveShift.Delete();
     }
 
     /// <summary>Builds the menu stage and one shift of every layer. Any exception stops the build.</summary>
     public static void CheckLayers()
     {
-        SaveShift.FileName = "preview-save.json";
+        SaveShift.Key = "preview-save";
         EditorSceneManager.OpenScene("Assets/Scenes/Main.unity");
         var game = Object.FindFirstObjectByType<GameDirector>();
         Call(game.player, "Awake");
@@ -234,9 +234,10 @@ public static class ArtStudio
         {
             game.GetType().GetMethod("LoadShift", Any).Invoke(game, new object[] { shift });
             if (game.State != GameState.Playing) throw new Exception("Shift " + shift + " did not start");
+            if (game.level.maze.Ring == null) CheckWalkways(game, 77);
             Debug.Log("CheckLayers shift " + shift + " " + game.Layer.monster + " cells " + game.level.Cells.Count + " terminals " + game.level.terminals.Count);
         }
-        File.Delete(Path.Combine(Application.persistentDataPath, SaveShift.FileName));
+        SaveShift.Delete();
         EditorSceneManager.OpenScene("Assets/Scenes/Main.unity");
     }
 

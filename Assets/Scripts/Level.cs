@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>Builds one shift from layer data and a seed: rooms, terminals, items, lockers and exit.</summary>
+/// <summary>Builds one shift from layer data and a seed: rooms, terminals, items, hiding places and exit.</summary>
 public class Level : MonoBehaviour
 {
     public const float CellSize = 4f, Height = 3f;
@@ -12,6 +12,9 @@ public class Level : MonoBehaviour
     public readonly List<Pickup> pickups = new List<Pickup>();
     public ExitDoor exit;
     public Monster monster;
+    /// <summary>Only on night 2.</summary>
+    public FuseBoxPuzzle fuseBox;
+    public readonly List<HideSpot> hideSpots = new List<HideSpot>();
 
     readonly Dictionary<(Vector2Int, Vector2Int), GameObject> walls = new Dictionary<(Vector2Int, Vector2Int), GameObject>();
     readonly HashSet<Vector2Int> reserved = new HashSet<Vector2Int>();
@@ -36,7 +39,7 @@ public class Level : MonoBehaviour
         var level = new GameObject("Level Shift " + shift).AddComponent<Level>();
         level.game = game;
         level.layerIndex = ShiftData.LayerIndex(shift);
-        level.info = game.data.layers[level.layerIndex];
+        level.info = game.Layer;
         level.Construct(ShiftData.ShiftSeed(game.save.runSeed, shift), shift);
         return level;
     }
@@ -59,6 +62,8 @@ public class Level : MonoBehaviour
         else PlaceMazeObjects(seed);
         PlacePickups(shift);
         if (!ring) for (int i = 0; i < info.size; i++) AddLocker();
+        if (!ring) AddCabins();
+        if (game.FuseNight) PlaceFuseNight(new System.Random(seed ^ 0xF05E));
         Decorate();
 
         var start = ring ? maze.Ring[maze.Ring.Count - 5] : Cells[Cells.Count * 2 / 3];
@@ -177,9 +182,10 @@ public class Level : MonoBehaviour
         for (int tries = 0; tries < 200; tries++)
         {
             var c = Cells[rng.Next(from, to)];
-            if (reserved.Add(c)) return c;
+            // Without a wall behind it, an object would block a passage.
+            if (Free(c) && reserved.Add(c)) return c;
         }
-        foreach (var c in Cells) if (reserved.Add(c)) return c;
+        foreach (var c in Cells) if (Free(c) && reserved.Add(c)) return c;
         throw new System.InvalidOperationException("Tidak ada sel kosong");
     }
 
@@ -284,20 +290,115 @@ public class Level : MonoBehaviour
     void AddLocker()
     {
         var c = TakeCell(1, Cells.Count);
-        var locker = Stand<HideLocker>("Locker", c);
-        // Open front: the player looks out between the slats.
+        var locker = Stand<HideSpot>("Locker", c);
+        hideSpots.Add(locker);
         Shapes.Prop("Locker", locker.transform, Vector3.zero, Quaternion.identity);
         var box = locker.gameObject.AddComponent<BoxCollider>();
         box.center = new Vector3(0f, 1.05f, 0f);
         box.size = new Vector3(0.95f, 2.1f, 0.7f);
     }
 
+    /// <summary>Two ticket cabins on the way to the exit, where there is nowhere else to go.</summary>
+    void AddCabins()
+    {
+        var route = maze.Path(Vector2Int.zero, Cells[Cells.Count - 1]);
+        foreach (float part in new[] { 0.35f, 0.7f })
+        {
+            int middle = Mathf.RoundToInt(route.Count * part);
+            for (int step = 0; step < route.Count; step++)
+            {
+                int at = middle + (step % 2 == 0 ? step / 2 : -(step + 1) / 2);
+                if (at < 0 || at >= route.Count || !Free(route[at])) continue;
+                reserved.Add(route[at]);
+                var cabin = Stand<HideSpot>("Cabin", route[at]);
+                cabin.cabin = true;
+                Shapes.Prop("HideBooth", cabin.transform, Vector3.zero, Quaternion.identity);
+                Solid(cabin.gameObject, new Vector3(1.35f, 2.3f, 0.88f), 0f);
+                hideSpots.Add(cabin);
+                break;
+            }
+        }
+    }
+
+    /// <summary>An unused cell with a wall to stand something against.</summary>
+    bool Free(Vector2Int c)
+    {
+        if (reserved.Contains(c)) return false;
+        foreach (var d in Maze.Dirs) if (maze.HasWall(c, d)) return true;
+        return false;
+    }
+
+    Vector2Int TakeWallCell(System.Random random, int from)
+    {
+        var free = Cells.FindAll(c => Cells.IndexOf(c) >= from && Free(c));
+        if (free.Count == 0) throw new System.InvalidOperationException("Tidak ada sel berdinding");
+        var pick = free[random.Next(free.Count)];
+        reserved.Add(pick);
+        return pick;
+    }
+
+    /// <summary>Night 2: the dead panel, three fuses and what is left of the rides.</summary>
+    void PlaceFuseNight(System.Random random)
+    {
+        fuseBox = Stand<FuseBoxPuzzle>("Panel", TakeWallCell(random, Cells.Count / 3));
+        fuseBox.Build();
+        Solid(fuseBox.gameObject, new Vector3(1f, 2f, 0.24f), -0.30f);
+
+        AddFuse(random, "Booth", new Vector3(1.9f, 2.4f, 0.55f), new Vector3(-0.1f, 1.11f, 0.70f));
+        AddFuse(random, "Bench", new Vector3(1.9f, 0.42f, 0.55f), new Vector3(-0.22f, 0.50f, 0.40f));
+        AddFuse(random, "GuardDesk", new Vector3(1.7f, 0.76f, 0.7f), new Vector3(0.38f, 0.82f, 0.50f));
+
+        for (int i = 0; i < 6; i++)
+        {
+            bool car = i % 2 == 0;
+            var c = TakeWallCell(random, 1);
+            foreach (var d in Maze.Dirs)
+            {
+                if (!maze.HasWall(c, d)) continue;
+                var ride = Shapes.Prop(car ? "RideCar" : "RideHorse", transform, Center(c) + Dir3(d) * (car ? 1.2f : 1.35f), Quaternion.LookRotation(-Dir3(d)) * Quaternion.Euler(0f, random.Next(-9, 10) + 180f * random.Next(2), 0f));
+                var box = ride.AddComponent<BoxCollider>();
+                box.size = car ? new Vector3(1.7f, 0.9f, 1f) : new Vector3(1.1f, 1.8f, 0.4f);
+                box.center = Vector3.up * box.size.y / 2f;
+                // One bulb of the ride still burns.
+                var bulb = new GameObject("Bulb").AddComponent<Light>();
+                bulb.transform.SetParent(transform, false);
+                bulb.transform.position = Center(c) + Dir3(d) * 0.55f + Vector3.up * 2.1f;
+                bulb.color = car ? new Color(1f, 0.80f, 0.55f) : new Color(1f, 0.72f, 0.35f);
+                bulb.range = 4f;
+                bulb.intensity = car ? 4.5f : 2.2f;
+                break;
+            }
+        }
+    }
+
+    /// <summary>A piece of furniture with a fuse on it. The local point is measured from the wall.</summary>
+    void AddFuse(System.Random random, string furniture, Vector3 size, Vector3 point)
+    {
+        var fuse = Stand<FuseItem>("Fuse", TakeWallCell(random, 2));
+        Vector3 wall = fuse.transform.position - fuse.transform.forward * 0.42f;
+        Furniture(furniture, wall, fuse.transform.rotation, size, fuse.cell);
+        fuse.transform.position = wall + fuse.transform.rotation * point;
+        FuseItem.Model(fuse.transform, Vector3.zero, Quaternion.Euler(0f, random.Next(-25, 25), 0f), 1.1f);
+        var trigger = fuse.gameObject.AddComponent<SphereCollider>();
+        trigger.isTrigger = true;
+        trigger.radius = 0.28f;
+        var glow = new GameObject("Glow").AddComponent<Light>();
+        glow.transform.SetParent(fuse.transform, false);
+        glow.transform.localPosition = new Vector3(0f, 0.12f, 0.12f);
+        glow.color = new Color(1f, 0.62f, 0.2f);
+        glow.range = 1.8f;
+        glow.intensity = 0.45f;
+        fuseBox.fuses.Add(fuse);
+    }
+
     void Update()
     {
+        // The lamps of night 2 barely burn until the panel has power.
+        float power = fuseBox == null || fuseBox.Powered ? 1f : 0.55f;
         foreach (var lamp in lamps)
         {
             bool on = !lamp.broken || Mathf.PerlinNoise(Time.time * 6f, lamp.light.transform.position.x + lamp.light.transform.position.z * 3f) > 0.42f;
-            float dim = game.shift.isBeingChased ? 0.55f : 1f;
+            float dim = (game.shift.isBeingChased ? 0.55f : 1f) * power;
             lamp.light.intensity = on ? lamp.power * dim : 0f;
             lamp.tube.enabled = on;
         }

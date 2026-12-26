@@ -1,4 +1,4 @@
-"""Keyframes the four actions of Bubu (MascotEnemy) and puts them on NLA tracks for the FBX export.
+"""Keyframes the actions of Bubu (MascotEnemy) and of the Mimic, and puts them on NLA tracks for the FBX export.
 
 A pose is {bone: (nod, roll, yaw, (x, front, up))} in degrees and metres, in armature axes.
 Nod > 0 leans forward, bends a knee or opens the jaw. Nod < 0 raises an arm or bends an elbow.
@@ -98,6 +98,107 @@ def jumpscare_attack(t):
 ACTIONS = (('Idle_Twitch', 4.0, idle_twitch), ('Walk_Limp', 1.2, walk_limp), ('Run_Chase', 0.6, run_chase), ('Jumpscare_Attack', 1.2, jumpscare_attack))
 
 
+
+# ---------------------------------------------------------------- the Mimic
+def stretch(k, neck=None):
+    """Slides the hidden bones out of the uniform. k: 0 is the disguise, 1 is the full length."""
+    n = k if neck is None else neck
+    return {'HandR': (0, 0, 0, (0.013 * k, 0.07 * k, -0.25 * k)), 'HandL': (0, 0, 0, (-0.005 * k, 0.08 * k, -0.25 * k)),
+            'FootR': (0, 0, 0, (0, -0.02 * k, -0.28 * k)), 'FootL': (0, 0, 0, (-0.006 * k, -0.03 * k, -0.28 * k)), 'Neck': (0, 0, 0, (0, 0.09 * n, 0.27 * n))}
+
+
+def long_legs(right, left, k):
+    """(hip, knee) for both legs. The soles stay level and one foot stays on the floor."""
+    def reach(hip, knee):
+        return 0.44 * math.cos(math.radians(hip)) + (0.42 + 0.28 * k) * math.cos(math.radians(hip + knee))
+    pose = stretch(k)
+    for side, (hip, knee) in (('R', right), ('L', left)):
+        pose['Leg' + side], pose['Shin' + side] = (hip,), (knee,)
+        pose['Foot' + side] = (-(hip + knee) * 0.8, 0, 0, pose['Foot' + side][3])
+    return pose, max(reach(*right), reach(*left)) - 0.86
+
+
+def disguise_idle(t):
+    """4 s. As stiff as a shop dummy. Once, the head turns a little too far."""
+    j = snap(t, 2.4, 0.5)
+    pose, sink = long_legs((-2, 4), (-1, 3), 0)
+    pose.update({'Root': (0, 0, 0, (0, 0, sink)), 'Spine': (9 + 0.4 * s(t / 4), 2, 0), 'Neck': (4, 0, 0), 'Head': (3, 9 + 7 * j, 11 * j),
+                 'ArmR': (3, -2, 0), 'ForeR': (-12, 0, 0), 'ArmL': (-7, 2, 0), 'ForeL': (-24, 0, 0)})
+    return pose
+
+
+def disguise_walk(t):
+    """1.2 s. Straight knees, still arms, small steps: a doll that is being pushed."""
+    p = t / 1.2
+    c = math.cos(2 * math.pi * p)
+    pose, sink = long_legs((-13 * c, 3 + 12 * max(0, -s(p))), (13 * c, 3 + 12 * max(0, s(p))), 0)
+    pose.update({'Root': (0, 3 * s(p), 4 * s(p + 0.1), (0.02 * s(p), 0, sink)), 'Spine': (11, 3 - 3 * s(p), 0), 'Neck': (4, 0, 0), 'Head': (2, 11 + 2 * s(p + 0.2), 0),
+                 'ArmR': (2 + 2 * c, -2, 0), 'ForeR': (-12, 0, 0), 'ArmL': (-7 - 2 * c, 2, 0), 'ForeL': (-24, 0, 0)})
+    return pose
+
+
+def terror(p, power=1.0):
+    """One moment of the chase. p: 0..1 through the step."""
+    c = math.cos(2 * math.pi * p)
+    pose, sink = long_legs((-16 - 40 * c, 16 + 62 * max(0, -s(p + 0.04))), (-16 + 40 * c, 16 + 62 * max(0, s(p + 0.04))), 1)
+    pose.update({'Root': (0, 5 * s(p), 9 * s(p + 0.1), (0.05 * s(p), 0, sink + 0.05 * abs(s(p + 0.12)))),
+                 'Spine': (44 + 5 * s(2 * p), 9 * s(p + 0.08), -12 * s(p)), 'Head': (-46 + 5 * s(2 * p + 0.3), 14 * s(p + 0.3), 9 * s(p + 0.2)),
+                 'Jaw': (34 + 7 * s(p * 5),), 'MaskR': (0, 0, 118 + 6 * s(3 * p)), 'MaskL': (0, 0, -118 + 6 * s(3 * p + 0.3)),
+                 'ArmR': (-104 + 20 * s(p), -10, -6), 'ForeR': (-18 + 14 * s(p + 0.2), 0, 0), 'ArmL': (-96 - 22 * s(p), 12, 8), 'ForeL': (-26 - 14 * s(p + 0.2), 0, 0)})
+    pose['Neck'] = (-14 + 4 * s(p), 6 * s(p + 0.2), 0, pose['Neck'][3])
+    return pose
+
+
+def terror_chase(t):
+    return terror(t / 0.64)
+
+
+def full(value):
+    value = tuple(value)
+    return value + (0, 0, 0, (0, 0, 0))[len(value):]
+
+
+def blend(a, b, k):
+    out = {}
+    for bone in set(a) | set(b):
+        x, y = full(a.get(bone, ())), full(b.get(bone, ()))
+        out[bone] = tuple(x[i] + (y[i] - x[i]) * k for i in range(3)) + (tuple(u + (v - u) * k for u, v in zip(x[3], y[3])),)
+    return out
+
+
+def transform_reveal(t):
+    """2.4 s. It shivers, the limbs grow, the mask cracks and swings open, then it leans into the chase."""
+    shiver = ease(t, 0.05, 0.4) * (1 - ease(t, 1.9, 2.3))
+    k, crack, wide = ease(t, 0.45, 1.35), ease(t, 0.95, 1.05), ease(t, 1.25, 1.6)
+    pose, sink = long_legs((-4 - 10 * k, 6 + 18 * k), (8 * k, 5 + 10 * k), k)
+    pose = {b: full(v) for b, v in pose.items()}
+    pose.update({'Root': (0, 0, 0, (0, 0, sink)), 'Spine': (9 - 27 * k + 3 * shiver * s(t * 9), 2 + 5 * shiver * s(t * 6), 6 * shiver * s(t * 5)),
+                 'Head': (3 - 8 * k + 5 * shiver * s(t * 12), 9 + 26 * ease(t, 0.3, 0.6) - 30 * ease(t, 1.0, 1.3) + 5 * shiver * s(t * 13), 7 * shiver * s(t * 15)),
+                 'Jaw': (40 * wide,), 'MaskR': (0, 0, 12 * crack + 106 * wide), 'MaskL': (0, 0, -12 * crack - 106 * wide),
+                 'ArmR': (3 - 20 * k, -2 - 38 * k, 0), 'ForeR': (-12 - 20 * k + 6 * shiver * s(t * 10), 0, 0), 'ArmL': (-7 - 16 * k, 2 + 42 * k, 0), 'ForeL': (-24 - 12 * k + 6 * shiver * s(t * 11), 0, 0)})
+    pose['Neck'] = (4 - 14 * k, 0, 0, pose['Neck'][3])
+    return blend(pose, terror(0.0), ease(t, 1.85, 2.4))
+
+
+def mimic_attack(t):
+    """1.2 s. The hands close around the face of the player and the jaw drops."""
+    k, crush = ease(t, 0.02, 0.18), ease(t, 0.45, 1.1)
+    shake = k * (1 - 0.35 * crush)
+    pose, sink = long_legs((-20, 34), (10, 22), 1)
+    pose = {b: full(v) for b, v in pose.items()}
+    pose.update({'Root': (0, 0, 0, (0, 0.2 * k, sink)), 'Spine': (30 + 4 * shake * s(t * 9), 4 * shake * s(t * 7), 5 * shake * s(t * 6)),
+                 'Head': (-24 + 5 * shake * s(t * 13), 26 * k + 9 * crush + 7 * shake * s(t * 11), 6 * shake * s(t * 15)),
+                 'Jaw': (34 + 14 * k + 8 * shake * s(t * 14),), 'MaskR': (0, 0, 104 + 14 * k + 5 * shake * s(t * 16)), 'MaskL': (0, 0, -104 - 14 * k + 5 * shake * s(t * 17)),
+                 'ArmR': (-98 - 8 * k + 4 * shake * s(t * 8), -14 + 5 * k, 5 + 10 * crush), 'ForeR': (-20 - 16 * crush + 5 * shake * s(t * 12), 0, 8 * k + 12 * crush),
+                 'ArmL': (-94 - 8 * k + 4 * shake * s(t * 8 + 0.4), 14 - 5 * k, -5 - 10 * crush), 'ForeL': (-22 - 16 * crush + 5 * shake * s(t * 12 + 0.3), 0, -8 * k - 12 * crush)})
+    pose['Neck'] = (-8, 0, 0, pose['Neck'][3])
+    return pose
+
+
+SETS = {'Bubu': ACTIONS,
+        'Mimic': (('Disguise_Idle', 4.0, disguise_idle), ('Disguise_Walk', 1.2, disguise_walk), ('Transform_Reveal', 2.4, transform_reveal), ('Terror_Chase', 0.64, terror_chase), ('Mimic_Attack', 1.2, mimic_attack))}
+
+
 def apply(arm, pose):
     pose = dict(pose)
     head = (tuple(pose.get('Head', ())) + (0, 0, 0, (0, 0, 0))[len(pose.get('Head', ())):])
@@ -123,11 +224,11 @@ def rest(arm):
         bone.matrix_basis = Matrix()
 
 
-def add_actions(arm):
+def add_actions(arm, actions=ACTIONS):
     scene = bpy.context.scene
     scene.render.fps = FPS
     data = arm.animation_data_create()
-    for name, seconds, pose in ACTIONS:
+    for name, seconds, pose in actions:
         action = bpy.data.actions.new(name)
         action.use_fake_user = True
         data.action = action

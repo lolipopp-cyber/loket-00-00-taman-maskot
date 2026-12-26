@@ -2,9 +2,14 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>Chase AI: patrol, hunt after noise or sight, and one special ability per mascot.</summary>
-public class Monster : MonoBehaviour
+public class Monster : MonoBehaviour, IHunter
 {
-    const float CatchRange = 1.2f, SightRange = 13f, PatrolSpeed = 1.9f, LimpSpeed = 1.4f;
+    public Transform Body => transform;
+    public Transform Head => head;
+
+    const float CatchRange = 1.2f, SightRange = 13f, PatrolSpeed = 1.9f, LimpSpeed = 1.4f, CheckSpeed = 2.2f;
+    // From night 2 on, Bubu hears running feet and feels a torch that stays on it.
+    const float HearRange = 16f, TorchRange = 14f, TorchAngle = 18f, TorchWarning = 0.9f, TorchLimit = 2.5f;
 
     public string kind;
     public Transform head, jaw, tail;
@@ -18,11 +23,32 @@ public class Monster : MonoBehaviour
     Level level;
     float chaseSpeed, waitUntil, repathAt, abilityAt, lostTimer, seenAt = -99f, walk;
     float headHeight, reach, speedNow, dragAt;
-    bool hunting;
+    bool hunting, warned;
+    float torchTime, lookUntil;
+    int searches;
+    Vector2Int lastKnown;
+    Vector2Int? check;
     List<Vector2Int> path = new List<Vector2Int>();
     readonly List<Vector3> trail = new List<Vector3>();
 
     bool Chasing => kind == "Ulat" || game.shift.isBeingChased;
+
+    /// <summary>Saw the player within the last moment.</summary>
+    public bool SeesPlayer => Time.time - seenAt < 0.8f || CanSee(game.player, DistanceTo(game.player));
+    /// <summary>The place it walks to because of a sound, or null.</summary>
+    public Vector2Int? Checking => check;
+
+    public float DistanceTo(PlayerController player) => Flat(player.transform.position - transform.position).magnitude;
+    public void RememberPlayer() => lastKnown = Level.CellAt(game.player.transform.position);
+
+    /// <summary>A sound makes it walk there and look around. A running chase is more important.</summary>
+    public void Investigate(Vector2Int cell)
+    {
+        if (Chasing || check == cell) return;
+        check = cell;
+        lookUntil = 0f;
+        path.Clear();
+    }
 
     public void Begin(GameDirector director, Level owner, Vector2Int cell, float speed, float delay)
     {
@@ -39,7 +65,10 @@ public class Monster : MonoBehaviour
         waitUntil = Time.time + delay;
         abilityAt = Time.time + delay + 10f;
         seenAt = -99f;
-        lostTimer = 0f;
+        lostTimer = torchTime = lookUntil = 0f;
+        searches = 0;
+        check = null;
+        warned = false;
         path.Clear();
         trail.Clear();
         hunting = false;
@@ -64,16 +93,13 @@ public class Monster : MonoBehaviour
         }
 
         var player = game.player;
-        float distance = Flat(player.transform.position - transform.position).magnitude;
+        float distance = DistanceTo(player);
         bool sees = CanSee(player, distance);
         if (sees) seenAt = Time.time;
 
-        if (sees && !game.shift.isBeingChased)
-        {
-            game.sound.PlayAt("toa", transform.position);
-            game.shift.Detect();
-        }
-        if (Chasing && kind != "Ulat") UpdateLost(player, distance, sees);
+        if (game.KeenBubu && !Chasing) Sense(player, distance, Time.deltaTime);
+        if (sees && !game.shift.isBeingChased) Hunt();
+        if (Chasing && kind != "Ulat") UpdateLost(player, distance, sees, Time.deltaTime);
 
         Walk(player);
         Animate(distance);
@@ -83,9 +109,42 @@ public class Monster : MonoBehaviour
             UseAbility(distance);
         }
 
-        // A locker is safe unless the mascot saw the player step in.
-        bool safe = player.Hidden != null && Time.time - seenAt > 1.5f;
-        if (distance < CatchRange && !safe && !Blocked(player)) game.Caught();
+        // A hiding place is safe unless the mascot saw the player step in.
+        if (distance < CatchRange && !game.hiding.Safe && !Blocked(player)) game.Caught();
+    }
+
+    void Hunt()
+    {
+        game.sound.PlayAt("toa", transform.position);
+        game.shift.Detect();
+    }
+
+    /// <summary>Night 2 and later: running feet draw Bubu near, and light on its body wakes it up.</summary>
+    void Sense(PlayerController player, float distance, float seconds)
+    {
+        if (player.CurrentGait == PlayerController.Gait.Sprint && distance < HearRange) Investigate(Level.CellAt(player.transform.position));
+
+        torchTime = Mathf.Max(0f, torchTime + (Lit(player, distance) ? seconds : -seconds * 0.6f));
+        if (torchTime == 0f) warned = false;
+        if (torchTime > TorchWarning && !warned)
+        {
+            warned = true;
+            game.sound.PlayAt("growl", transform.position, 0.7f);
+            game.Message("Ia merasakan cahayamu. Alihkan senter!", 2f);
+        }
+        if (torchTime < TorchLimit) return;
+        torchTime = 0f;
+        Hunt();
+    }
+
+    bool Lit(PlayerController player, float distance)
+    {
+        if (!player.flashlight.enabled || player.Hidden != null || distance > TorchRange) return false;
+        Transform eye = player.cam.transform;
+        Vector3 to = head.position - eye.position;
+        if (Vector3.Angle(eye.forward, to) > TorchAngle) return false;
+        // Mascots have no colliders, so a hit means that a wall is in between.
+        return !Physics.Raycast(eye.position, to, to.magnitude, ~0, QueryTriggerInteraction.Ignore);
     }
 
     static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
@@ -106,18 +165,20 @@ public class Monster : MonoBehaviour
         if (Vector3.Angle(transform.forward, Flat(to)) > 65f) return false;
         // Crouching in the dark halves the sight range.
         if (player.CurrentGait <= PlayerController.Gait.Crouch && !player.flashlight.enabled && distance > SightRange / 2f) return false;
-        return Physics.Raycast(eye, to, out var hit, distance + 1f, ~0, QueryTriggerInteraction.Ignore) && hit.collider.gameObject == player.gameObject;
+        // Seen when nothing but the player is in the way.
+        return !Physics.Raycast(eye, to, out var hit, to.magnitude, ~0, QueryTriggerInteraction.Ignore) || hit.collider.gameObject == player.gameObject;
     }
 
-    void UpdateLost(PlayerController player, float distance, bool sees)
+    void UpdateLost(PlayerController player, float distance, bool sees, float seconds)
     {
-        bool hiding = player.Hidden != null && Time.time - seenAt > 1.5f;
+        bool hiding = game.hiding.Safe;
         bool quiet = game.shift.noiseLevel < 40f;
-        lostTimer = !sees && (hiding || (quiet && distance > 8f)) ? lostTimer + Time.deltaTime : 0f;
+        lostTimer = !sees && (hiding || (quiet && distance > 8f)) ? lostTimer + seconds : 0f;
         if (lostTimer < 4f) return;
         lostTimer = 0f;
         game.shift.isBeingChased = false;
         path.Clear();
+        searches = 2; // it walks around here for a while
         game.Message("Ia kehilangan jejakmu.");
     }
 
@@ -125,7 +186,9 @@ public class Monster : MonoBehaviour
     {
         speedNow = 0f;
         var cell = Level.CellAt(transform.position);
-        var goal = Level.CellAt(player.transform.position);
+        // Without a trace it goes to the place where the player vanished.
+        if (!game.hiding.Safe) RememberPlayer();
+        var goal = lastKnown;
         Vector3 target;
         if (kind == "Ulat")
         {
@@ -140,17 +203,26 @@ public class Monster : MonoBehaviour
                 repathAt = Time.time + 0.3f;
                 path = level.maze.Path(cell, goal);
             }
+            else if (!Chasing && Time.time < lookUntil) return;
             else if (!Chasing && path.Count == 0)
             {
-                path = level.maze.Path(cell, PatrolGoal(goal));
+                if (check == cell)
+                {
+                    check = null;
+                    lookUntil = Time.time + 3f;
+                    return;
+                }
+                path = level.maze.Path(cell, check ?? PatrolGoal(goal));
+                if (path.Count == 0) check = null;
             }
+            if (Chasing && cell == goal && game.hiding.Safe) return;
             if (Chasing && cell == goal) target = player.transform.position;
             else if (path.Count > 0) target = Level.Center(path[0]);
             else return;
         }
 
         Vector3 to = Flat(target - transform.position);
-        float speed = Chasing ? chaseSpeed : motion != null ? LimpSpeed : PatrolSpeed;
+        float speed = Chasing ? chaseSpeed : check.HasValue ? CheckSpeed : motion != null ? LimpSpeed : PatrolSpeed;
         if (to.magnitude > 0.05f)
         {
             transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(to), 400f * Time.deltaTime);
@@ -167,7 +239,8 @@ public class Monster : MonoBehaviour
     {
         var cells = level.Cells;
         var pick = cells[Random.Range(0, cells.Count)];
-        if (Random.value * 100f > game.shift.noiseLevel + 15f) return pick;
+        if (searches > 0) searches--;
+        else if (Random.value * 100f > game.shift.noiseLevel + 15f) return pick;
         var near = cells.FindAll(c => Mathf.Abs(c.x - player.x) + Mathf.Abs(c.y - player.y) <= 3);
         return near.Count > 0 ? near[Random.Range(0, near.Count)] : pick;
     }

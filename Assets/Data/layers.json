@@ -15,6 +15,8 @@
     { "name": "Loket -00:00 (Inti)", "monster": "Raja", "puzzle": "mixed", "size": 11, "terminals": 4, "chaseSpeed": 4.8, "wall": "#3D3D48", "light": "#FF5A5A",
       "intro": "Raja Maskot Kosong memakan item jika kamu diam terlalu lama. Terus bergerak." }
   ],
+  "nightTwo": { "name": "Area Wahana & Ruang Kontrol", "monster": "Bubu", "puzzle": "clock", "size": 8, "terminals": 2, "chaseSpeed": 4.3, "wall": "#7D6A74", "light": "#9FE8D0",
+    "intro": "Listrik wahana padam dan pintu keluar mati. Cari 3 sekring, pasang ke Panel Utama. Bubu-TOA kini mendengar larimu dan merasakan sentermu." },
   "riddles": [
     { "question": "Jam dinding melewati 00:00. Jam berapa sekarang?", "options": ["00:01", "-00:01", "24:00"], "correct": 1 },
     { "question": "Berapa berkas shift yang harus ditutup terminal ini?", "options": ["365", "100", "250"], "correct": 0 },

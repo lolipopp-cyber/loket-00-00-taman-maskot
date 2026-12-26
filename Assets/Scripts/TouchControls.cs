@@ -17,7 +17,7 @@ public class TouchControls : MonoBehaviour
     RectTransform stickBase, knob;
     Vector2 stickHome, stickStart, look;
     TouchArea stick, hand;
-    bool handPressed, torchPressed;
+    bool handPressed, torchPressed, jumpPressed;
     Image runRing, crouchRing, handRing, handIcon;
     Text handLabel;
 
@@ -56,6 +56,7 @@ public class TouchControls : MonoBehaviour
         Round(root, new Vector2(-215f, 40f), 112f, "run", "LARI", out runRing, out _, out _).pressed = _ => Toggle(true);
         Round(root, new Vector2(-200f, 172f), 112f, "crouch", "JONGKOK", out crouchRing, out _, out _).pressed = _ => Toggle(false);
         Round(root, new Vector2(-60f, 215f), 100f, "torch", "SENTER", out _, out _, out _).pressed = _ => torchPressed = true;
+        Round(root, new Vector2(-335f, 52f), 100f, "jump", "LOMPAT", out _, out _, out _).pressed = _ => jumpPressed = true;
     }
 
     static TouchArea Area(RectTransform rect)
@@ -97,7 +98,7 @@ public class TouchControls : MonoBehaviour
     {
         ResetStick();
         look = Vector2.zero;
-        handPressed = torchPressed = false;
+        handPressed = torchPressed = jumpPressed = GameInput.touchJumpDown = false;
         GameInput.touchLook = Vector2.zero;
         GameInput.touchSprint = GameInput.touchCrouch = GameInput.touchInteractDown = GameInput.touchInteractHeld = GameInput.touchTorchDown = false;
     }
@@ -108,9 +109,10 @@ public class TouchControls : MonoBehaviour
         GameInput.touchLook = look;
         GameInput.touchInteractDown = handPressed;
         GameInput.touchTorchDown = torchPressed;
+        GameInput.touchJumpDown = jumpPressed;
         GameInput.touchInteractHeld = hand.Held;
         look = Vector2.zero;
-        handPressed = torchPressed = false;
+        handPressed = torchPressed = jumpPressed = false;
         Refresh();
     }
 
