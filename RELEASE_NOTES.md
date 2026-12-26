@@ -2,6 +2,8 @@
 
 Horror first-person dengan teka-teki absurd dan kejar-kejaran. Mulai dari **CERITA: TAMAN MASKOT**, map besar yang baru, atau mainkan mode 365 malam. Terminal bus yang tidak ada di peta mengunci kamu dalam 365 shift malam. Setiap 00:00, jam berdetak mundur ke -00:01, dan para maskot mulai berpatroli.
 
+**[Tonton trailer (55 detik)](https://github.com/lolipopp-cyber/loket-00-00-taman-maskot/blob/main/docs/video/trailer.mp4)**. Peringatan: cahaya berkedip dan suara keras. Direkam di Unity Editor dari map, monster, dan HUD asli, dengan gerakan kamera yang diatur.
+
 > Build ini lolos kompilasi, tetapi belum diuji dengan dimainkan. Laporkan bug lewat tab Issues.
 
 ## Yang baru di v2.0.0

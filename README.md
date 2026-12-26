@@ -2,6 +2,12 @@
 
 Game horror first-person dengan teka-teki absurd, noise stealth, dan kejar-kejaran. Semua musuh adalah maskot. Desain lengkap ada di [story/LOKET_00_00_TAMAN_MASKOT_GDD.md](story/LOKET_00_00_TAMAN_MASKOT_GDD.md).
 
+[![Trailer](docs/video/trailer.gif)](docs/video/trailer.mp4)
+
+**[Tonton trailer dengan suara (55 detik)](docs/video/trailer.mp4)** · **[Unduh game](https://github.com/lolipopp-cyber/loket-00-00-taman-maskot/releases/latest)**
+
+Peringatan: cahaya berkedip dan suara keras. Trailer direkam di Unity Editor dari map, monster, dan HUD asli game, dengan gerakan kamera yang diatur.
+
 ![Menu utama](docs/screenshots/menu.jpg)
 
 ![Lobi](docs/screenshots/map_lobby.jpg)
