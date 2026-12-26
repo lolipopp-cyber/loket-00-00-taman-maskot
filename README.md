@@ -10,7 +10,9 @@ Warning: flashing lights and loud sounds. You can reduce the flashes in Settings
 
 ![The atrium](docs/screenshots/map_lobby.jpg)
 
-![The Warden](docs/screenshots/map_warden.jpg)
+![The Crawler](docs/screenshots/map_crawler.jpg)
+
+![Captured](docs/screenshots/captured.jpg)
 
 ## Modes
 

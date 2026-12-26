@@ -12,11 +12,13 @@ The game has a new name, a new story and a new voice. LOKET 00:00 - Taman Maskot
 - **A new capture:** the camera is pulled into the attack, with camera shake, a turning red emergency light and radial blur, then the CAPTURED screen with the last words.
 - **Campaign: 1,095 shifts**, three years of generated mazes that become harder until the last night. Every seventh shift hides one of 157 secret files, which you can read in The Archive.
 - **Six VHS tapes in 1080p:** one for every chapter, and a secret one for the television in the atrium.
-- **Sharper graphics:** 4K materials, 16x anisotropic filtering, reflection probes, realtime shadows and Forward+ lighting.
+- **Sharper graphics:** 4K materials, 16x anisotropic filtering, box-projected reflection probes, realtime shadows and Forward+ lighting.
 - **Progress as a file** (`midnight-booth.json`) with a backup copy. The story continues at the last finished task.
 
 ## Good to know
 
+- **Not fully played yet.** The editor check walks the whole story from the first card to the exit, and the logic tests pass. In the built game, only chapter 1 and the start of chapter 2 were run. That run ended early in chapter 2 for an unknown reason, without an error in the log. This final build was not started again. Please report problems in Issues.
+- The game was made on a computer without a graphics card, so the frame rate on a real PC is not measured.
 - Saves from version 2 are not carried over.
 - Windows only this time. There is no new Android APK.
 - The 4K textures need more video memory than version 2.

@@ -148,7 +148,7 @@ def write(name, scenes, clock, cues, voices=()):
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, name + '.mp4')
     out = subprocess.Popen([FFMPEG, '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-i', track,
-                            '-c:v', 'libx264', '-profile:v', 'high', '-level', '4.0', '-preset', 'veryfast', '-b:v', '6000k', '-maxrate', '8000k', '-bufsize', '12000k', '-pix_fmt', 'yuv420p', '-g', '50',
+                            '-c:v', 'libx264', '-profile:v', 'high', '-level', '4.0', '-preset', 'medium', '-b:v', '4000k', '-maxrate', '6000k', '-bufsize', '9000k', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-pix_fmt', 'yuv420p', '-g', '50',
                             '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', '-shortest', path], stdin=subprocess.PIPE)
     t = 0.0
     for seconds, source, caption, d0, d1 in scenes:

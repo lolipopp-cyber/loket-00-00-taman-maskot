@@ -5,7 +5,7 @@ using UnityEngine;
 public class AssetImportRules : AssetPostprocessor
 {
     /// <summary>Raise this number after a change here, so that Unity imports the files again.</summary>
-    public override uint GetVersion() => 4;
+    public override uint GetVersion() => 5;
 
     void OnPreprocessTexture()
     {
@@ -22,15 +22,16 @@ public class AssetImportRules : AssetPostprocessor
 
     public const string PbrFolder = "Assets/Textures/PBR_4K/";
 
-    /// <summary>Every colour map keeps 4096 pixels on PC. So do the normal maps of the surfaces that fill the view, the others have 2048.
+    /// <summary>Every colour map keeps 4096 pixels on PC. So do the normal maps of concrete and floor, the others have 2048.
+    /// Roughness changes slowly over a surface, so 1024 are enough.
     /// BC1 and BC5 keep the whole game near 550 MB. Phones get 2048 in ASTC.</summary>
-    static readonly string[] Close = { "Concrete", "Floor", "Tiles", "Rust", "LabTiles", "Damaged" };
+    static readonly string[] Close = { "Concrete", "Floor" };
 
     void LargeTexture()
     {
         string file = System.IO.Path.GetFileNameWithoutExtension(assetPath);
         bool bump = file.EndsWith("_Normal");
-        int size = file.EndsWith("_Roughness") || bump && System.Array.IndexOf(Close, file.Replace("_Normal", "")) < 0 ? 2048 : 4096;
+        int size = file.EndsWith("_Roughness") ? 1024 : bump && System.Array.IndexOf(Close, file.Replace("_Normal", "")) < 0 ? 2048 : 4096;
         var importer = (TextureImporter)assetImporter;
         if (assetPath.EndsWith("_Normal.jpg")) importer.textureType = TextureImporterType.NormalMap;
         bool rough = assetPath.EndsWith("_Roughness.jpg");
