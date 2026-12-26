@@ -22,13 +22,31 @@ public class HudUI : MonoBehaviour
     Slider radio, sensitivity, volume, music;
     RectTransform crosshair, tickets;
 
-    string input = "";
+    string input = "", firstError;
+    Text errorText;
     float tapeStart;
     int tapeNote = -1;
     PuzzleTerminal shown;
     GameState last = (GameState)(-1);
 
-    void Start() => Build();
+    void Awake() => Application.logMessageReceived += ShowError;
+
+    void Start()
+    {
+        Build();
+        if (firstError != null) errorText.text = firstError;
+    }
+
+    void OnDestroy() => Application.logMessageReceived -= ShowError;
+
+    /// <summary>Shows the first exception on screen, so a player can send a screenshot.</summary>
+    void ShowError(string message, string trace, LogType type)
+    {
+        if (type != LogType.Exception || firstError != null) return;
+        string where = trace.Length > 220 ? trace.Substring(0, 220) : trace;
+        firstError = "ERROR v" + Application.version + ": " + message + "\n" + where;
+        if (errorText != null) errorText.text = firstError;
+    }
 
     void Update() => Refresh();
 
@@ -45,6 +63,7 @@ public class HudUI : MonoBehaviour
         BuildStory();
         BuildSettings();
         BuildHelp();
+        errorText = Label(Root.transform, Vector2.zero, new Vector2(20f, 12f), new Vector2(900f, 90f), 15, UiKit.Blood, false, TextAnchor.LowerLeft);
     }
 
     RectTransform AddScreen(GameState state, float darkness)
@@ -122,6 +141,7 @@ public class HudUI : MonoBehaviour
         UiKit.Ticket(tickets, TopLeft, new Vector2(62f, y - 228f), size, "CARA BERMAIN", () => help.SetActive(true));
         UiKit.Ticket(tickets, TopLeft, new Vector2(62f, y - 304f), size, "PENGATURAN", () => settings.SetActive(true));
         if (!GameInput.Touch) UiKit.Ticket(tickets, TopLeft, new Vector2(62f, y - 380f), size, "PULANG", Application.Quit);
+        Label(root, TopRight, new Vector2(-24f, -16f), new Vector2(200f, 24f), 16, UiKit.Dim, false, TextAnchor.UpperRight).text = "v" + Application.version;
         menuNotice = Label(root, new Vector2(1f, 0f), new Vector2(-30f, 20f), new Vector2(560f, 50f), 20, UiKit.Amber, false, TextAnchor.LowerRight);
     }
 

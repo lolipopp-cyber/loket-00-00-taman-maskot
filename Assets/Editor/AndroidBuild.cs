@@ -22,12 +22,15 @@ public static class AndroidBuild
     public static void Run()
     {
         ProjectSetup.SetupPlayer();
+        // CreatePrimitive needs CapsuleCollider, which no script names, so stripping removed it.
+        PlayerSettings.stripEngineCode = false;
+        ArtStudio.CheckLayers();
         var android = NamedBuildTarget.Android;
         PlayerSettings.SetApplicationIdentifier(android, "com.tamanmaskot.loket0000");
         // 64-bit phones reject 32-bit apps, and ARM64 needs IL2CPP.
         PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-        PlayerSettings.Android.bundleVersionCode = 3;
+        PlayerSettings.Android.bundleVersionCode = 4;
         PlayerSettings.Android.renderOutsideSafeArea = false;
         // GameActivity loses touch input while the cursor is locked (Unity bug UUM-90583).
         PlayerSettings.Android.applicationEntry = AndroidApplicationEntry.Activity;

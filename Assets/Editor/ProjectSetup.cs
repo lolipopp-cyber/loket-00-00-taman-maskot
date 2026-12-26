@@ -29,7 +29,7 @@ public static class ProjectSetup
     {
         PlayerSettings.companyName = "Taman Maskot";
         PlayerSettings.productName = "LOKET 00-00 Taman Maskot";
-        PlayerSettings.bundleVersion = "1.1.0";
+        PlayerSettings.bundleVersion = "1.1.1";
         PlayerSettings.colorSpace = ColorSpace.Linear;
         PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
         PlayerSettings.runInBackground = true;

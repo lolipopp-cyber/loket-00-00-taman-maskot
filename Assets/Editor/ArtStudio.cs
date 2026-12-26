@@ -127,6 +127,27 @@ public static class ArtStudio
         Debug.Log("ArtStudio previews done");
     }
 
+    /// <summary>Builds the menu stage and one shift of every layer. Any exception stops the build.</summary>
+    public static void CheckLayers()
+    {
+        SaveShift.FileName = "preview-save.json";
+        EditorSceneManager.OpenScene("Assets/Scenes/Main.unity");
+        var game = Object.FindFirstObjectByType<GameDirector>();
+        Call(game.player, "Awake");
+        Call(game.sound, "Awake");
+        Call(game, "Awake");
+        Call(game, "Start");
+        game.NewGame(true, 77);
+        for (int shift = 1; shift <= ShiftData.LastShift; shift += ShiftData.SpeedrunStep)
+        {
+            game.GetType().GetMethod("LoadShift", Any).Invoke(game, new object[] { shift });
+            if (game.State != GameState.Playing) throw new Exception("Shift " + shift + " did not start");
+            Debug.Log("CheckLayers shift " + shift + " " + game.Layer.monster + " cells " + game.level.Cells.Count + " terminals " + game.level.terminals.Count);
+        }
+        File.Delete(Path.Combine(Application.persistentDataPath, SaveShift.FileName));
+        EditorSceneManager.OpenScene("Assets/Scenes/Main.unity");
+    }
+
     static void Shot(HudUI ui, GameDirector game, string label)
     {
         ui.Refresh();

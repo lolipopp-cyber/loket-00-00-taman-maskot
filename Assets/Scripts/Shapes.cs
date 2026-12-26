@@ -80,8 +80,12 @@ public static class Shapes
         if (!collider)
         {
             var c = go.GetComponent<Collider>();
-            c.enabled = false;
-            Kill(c);
+            // Null when engine stripping removed the collider class from the build.
+            if (c != null)
+            {
+                c.enabled = false;
+                Kill(c);
+            }
         }
         go.transform.SetParent(parent, false);
         go.transform.localPosition = position;

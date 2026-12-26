@@ -1,8 +1,14 @@
-# LOKET 00:00 — Taman Maskot v1.1.0
+# LOKET 00:00 — Taman Maskot v1.1.1
 
 Horror first-person dengan teka-teki absurd dan kejar-kejaran. Terminal bus yang tidak ada di peta mengunci kamu dalam 365 shift malam. Setiap 00:00, jam berdetak mundur ke -00:01, dan para maskot mulai berpatroli.
 
 > Build ini lolos kompilasi, tetapi belum diuji dengan dimainkan. Laporkan bug lewat tab Issues.
+
+## Perbaikan di v1.1.1
+
+- Android: SHIFT BARU, SPEEDRUN, dan LANJUTKAN tidak memulai permainan. Unity membuang komponen yang dibutuhkan game dari APK.
+- Jika terjadi error, pesannya sekarang tampil di kiri bawah layar.
+- File Windows sama dengan v1.1.0, karena masalah ini hanya ada di Android.
 
 ## Yang baru di v1.1.0
 
