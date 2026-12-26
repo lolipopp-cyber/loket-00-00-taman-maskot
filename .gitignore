@@ -1,0 +1,33 @@
+# Unity generated folders
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+
+# IDE files
+.vs/
+.vscode/
+.idea/
+*.csproj
+*.sln
+*.slnx
+*.suo
+*.user
+*.pidb
+*.booproj
+
+# Build output and packages
+*.apk
+*.aab
+*.unitypackage
+*.zip
+sysinfo.txt
+crashlytics-build.properties
+
+# Local Claude Code settings
+.claude/settings.local.json

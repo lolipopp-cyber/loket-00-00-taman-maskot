@@ -1,0 +1,29 @@
+{
+  "layers": [
+    { "name": "Loket 0 (Pintu Masuk)", "monster": "Bubu", "puzzle": "clock", "size": 7, "terminals": 2, "chaseSpeed": 4.2, "wall": "#8C8F7A", "light": "#FFE2A8",
+      "intro": "Kaca loket berembun dari dalam. Jongkok agar Bubu-TOA tidak mendengar. Dengarkan bip dari TOA dan catat angkanya." },
+    { "name": "Peron Kaset", "monster": "Bubu", "puzzle": "tape", "size": 9, "terminals": 3, "chaseSpeed": 4.4, "wall": "#5F7480", "light": "#A8D8FF",
+      "intro": "Lorong berubah saat tidak kamu lihat. Ulangi urutan nada kaset." },
+    { "name": "Kantor Pajak Bayangan", "monster": "Kucing", "puzzle": "mirror", "size": 9, "terminals": 3, "chaseSpeed": 4.5, "wall": "#6E5C7D", "light": "#D9B8FF",
+      "intro": "Struk hanya terbaca dari pantulan genangan air. Lidah kertas Tiket-Nya bisa menutup lorong." },
+    { "name": "Terowongan Bus Nomer 0", "monster": "Ulat", "puzzle": "lever", "size": 11, "terminals": 3, "chaseSpeed": 3.4, "wall": "#5C5148", "light": "#FFB36B",
+      "intro": "LARI. Ulat Bus tidak punya rem. Tarik 3 tuas checkpoint. Sebagian tuas corrupt." },
+    { "name": "Ruang Server Daging", "monster": "Dino", "puzzle": "radio", "size": 10, "terminals": 3, "chaseSpeed": 4.6, "wall": "#7A4444", "light": "#FF8A7A",
+      "intro": "Cari frekuensi radio yang benar. Jangan injak cap tinta merah di lantai." },
+    { "name": "Kuburan Jadwal", "monster": "Dino", "puzzle": "riddle", "size": 10, "terminals": 3, "chaseSpeed": 4.7, "wall": "#4F5A4A", "light": "#B8FFB0",
+      "intro": "Jawab dengan benar. Satu jawaban salah mengembalikanmu satu musim." },
+    { "name": "Loket -00:00 (Inti)", "monster": "Raja", "puzzle": "mixed", "size": 11, "terminals": 4, "chaseSpeed": 4.8, "wall": "#3D3D48", "light": "#FF5A5A",
+      "intro": "Raja Maskot Kosong memakan item jika kamu diam terlalu lama. Terus bergerak." }
+  ],
+  "riddles": [
+    { "question": "Jam dinding melewati 00:00. Jam berapa sekarang?", "options": ["00:01", "-00:01", "24:00"], "correct": 1 },
+    { "question": "Berapa berkas shift yang harus ditutup terminal ini?", "options": ["365", "100", "250"], "correct": 0 },
+    { "question": "Credits berjalan di malam ke-100. Apa yang sebenarnya kamu baca?", "options": ["Tiket pulang", "Daftar kru", "Formulir keberatan"], "correct": 2 },
+    { "question": "Siapa yang mendengar langkah kakimu lebih dulu?", "options": ["Bubu-TOA", "Tiket-Nya", "Sopir bus"], "correct": 0 },
+    { "question": "Bus Nomer 0 berhenti di halte mana?", "options": ["Halte terakhir", "Tidak pernah berhenti", "Halte pertama"], "correct": 1 },
+    { "question": "Struk pajak bayangan dibaca dari mana?", "options": ["Lampu neon", "Kaca loket", "Genangan air"], "correct": 2 },
+    { "question": "Terminal ini sebenarnya apa?", "options": ["Mesin pengarsipan waktu", "Gudang mainan", "Kantor pajak"], "correct": 0 },
+    { "question": "Untuk apa para maskot berjaga?", "options": ["Menjual karcis", "Menahan sesuatu di dasar loket", "Menunggu penumpang"], "correct": 1 },
+    { "question": "Berapa pita rusak yang tersebar di tujuh lapisan?", "options": ["12", "1", "7"], "correct": 2 }
+  ]
+}

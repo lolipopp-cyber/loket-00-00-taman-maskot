@@ -1,0 +1,291 @@
+using System.Collections;
+using UnityEngine;
+
+public enum GameState { Menu, Playing, Puzzle, VoiceCode, Paused, Caught, Credits, Ending }
+
+/// <summary>Runs the shift loop: load, solve, escape, advance, endings.</summary>
+[RequireComponent(typeof(SceneBootstrap))]
+public class GameDirector : MonoBehaviour
+{
+    const float IdleLimit = 25f;
+
+    public TextAsset layersJson;
+    public AudioBank sound;
+    public PlayerController player;
+
+    [HideInInspector] public SceneBootstrap shift;
+    public ShiftData data;
+    public SaveData save;
+    public GameState State { get; private set; }
+    public Level level { get; private set; }
+    public PuzzleTerminal Active { get; private set; }
+    public string Notice { get; private set; } = "";
+    public bool TrueEnding { get; private set; }
+    public float Sensitivity = 2f;
+    public LayerInfo Layer => data.layers[ShiftData.LayerIndex(shift.currentShift)];
+    /// <summary>The automated test ignores catches.</summary>
+    public bool invincible;
+
+    int solved;
+    float noticeUntil, idleTimer, nextBeep;
+    Vector3 idleOrigin;
+    PuzzleTerminal checkpoint;
+    Coroutine beeps;
+
+    public int Remaining => Mathf.Max(0, Layer.terminals - solved);
+
+    void Awake()
+    {
+        shift = GetComponent<SceneBootstrap>();
+        data = ShiftData.Parse(layersJson.text);
+        Sensitivity = PlayerPrefs.GetFloat("sensitivity", 2f);
+        AudioListener.volume = PlayerPrefs.GetFloat("volume", 0.8f);
+        SetState(GameState.Menu);
+    }
+
+    void SetState(GameState state)
+    {
+        State = state;
+        bool locked = state == GameState.Playing || state == GameState.Caught;
+        Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+        Cursor.visible = !locked;
+    }
+
+    public void Message(string text, float seconds = 4f)
+    {
+        Notice = text;
+        noticeUntil = Time.time + seconds;
+    }
+
+    public void NewGame(bool speedrun, int seed)
+    {
+        save = new SaveData { runSeed = seed, speedrun = speedrun };
+        LoadShift(1);
+    }
+
+    public void Continue()
+    {
+        var loaded = SaveShift.Read();
+        if (loaded == null) { Message("Save rusak. Mulai permainan baru."); return; }
+        save = loaded;
+        LoadShift(save.shift);
+    }
+
+    void LoadShift(int number)
+    {
+        if (level != null) Destroy(level.gameObject);
+        if (beeps != null) StopCoroutine(beeps);
+        beeps = null;
+        shift.currentShift = number;
+        shift.testerSpeedrunMode = save.speedrun;
+        shift.noiseLevel = 0f;
+        shift.isBeingChased = false;
+        save.shift = number;
+        SaveShift.Write(save);
+
+        solved = 0;
+        checkpoint = null;
+        Active = null;
+        level = Level.Build(this, number);
+        var next = level.maze.Path(Vector2Int.zero, level.Cells[level.Cells.Count - 1])[0];
+        if (level.maze.Ring != null) next = level.maze.Ring[1];
+        player.Place(Vector3.up * 0.05f, Quaternion.LookRotation(Level.Center(next)).eulerAngles.y);
+        idleTimer = 0f;
+        idleOrigin = player.transform.position;
+        nextBeep = Time.time + 6f;
+        SetState(GameState.Playing);
+        Message(Layer.intro, 9f);
+        sound.Play("ding", 0.5f);
+    }
+
+    void Update()
+    {
+        if (Notice != "" && Time.time > noticeUntil) Notice = "";
+        bool active = State == GameState.Playing || State == GameState.Puzzle;
+        sound.SetChase(active && shift.isBeingChased);
+
+        if (Input.GetKeyDown(KeyCode.Escape))
+        {
+            if (State == GameState.Puzzle) ClosePuzzle();
+            else if (State == GameState.VoiceCode) SetState(GameState.Playing);
+            else if (State == GameState.Playing) SetPaused(true);
+            else if (State == GameState.Paused) SetPaused(false);
+        }
+        if (State != GameState.Playing) return;
+
+        if (shift.currentShift == 1 && Time.time > nextBeep)
+        {
+            nextBeep = Time.time + 25f;
+            beeps = StartCoroutine(PlayVoiceCode());
+        }
+        if (Layer.monster == "Raja") CheckIdle();
+    }
+
+    public void SetPaused(bool paused)
+    {
+        Time.timeScale = paused ? 0f : 1f;
+        SetState(paused ? GameState.Paused : GameState.Playing);
+    }
+
+    public void ToMenu()
+    {
+        Time.timeScale = 1f;
+        if (level != null) Destroy(level.gameObject);
+        StopAllCoroutines();
+        SetState(GameState.Menu);
+    }
+
+    /// <summary>The voice code is only ever given as beeps during the first shift.</summary>
+    IEnumerator PlayVoiceCode()
+    {
+        Message("TOA: ...bip... hitung bip di antara jeda...", 5f);
+        yield return new WaitForSeconds(1.5f);
+        foreach (char digit in ShiftData.VoiceCode(save.runSeed))
+        {
+            for (int i = 0; i < digit - '0'; i++)
+            {
+                sound.Play("bip", 0.7f);
+                Message("TOA: bip", 0.25f);
+                yield return new WaitForSeconds(0.4f);
+            }
+            yield return new WaitForSeconds(1.3f);
+        }
+    }
+
+    void CheckIdle()
+    {
+        if ((player.transform.position - idleOrigin).magnitude > Level.CellSize)
+        {
+            idleOrigin = player.transform.position;
+            idleTimer = 0f;
+            return;
+        }
+        idleTimer += Time.deltaTime;
+        if (idleTimer < IdleLimit) return;
+        idleTimer = 0f;
+        string eaten = save.EatRandomItem(new System.Random());
+        if (eaten == null) return;
+        SaveShift.Write(save);
+        sound.Play("stamp");
+        Message("Raja Maskot Kosong memakan " + eaten + " dari save file-mu!", 6f);
+    }
+
+    public void Collect(Pickup item)
+    {
+        if (item.isTape) save.tapes |= 1 << item.index;
+        else save.caps |= 1 << item.index;
+        level.pickups.Remove(item);
+        SaveShift.Write(save);
+        sound.Play("ding");
+        Message("Didapat: " + item.Label);
+    }
+
+    public void OpenPuzzle(PuzzleTerminal terminal)
+    {
+        Active = terminal;
+        if (terminal.puzzle.kind == "lever") { Submit(terminal.puzzle.answer); return; }
+        SetState(GameState.Puzzle);
+    }
+
+    public void ClosePuzzle()
+    {
+        Active = null;
+        sound.SetRadio(0f);
+        SetState(GameState.Playing);
+    }
+
+    public bool Submit(string input)
+    {
+        var terminal = Active;
+        if (!terminal.puzzle.Check(input))
+        {
+            sound.Play("stamp");
+            ClosePuzzle();
+            if (terminal.puzzle.kind == "riddle")
+            {
+                int back = ShiftData.SeasonBack(shift.currentShift);
+                LoadShift(back);
+                Message("SALAH. Satu musim dihapus. Kembali ke malam " + back + ".", 7f);
+                return false;
+            }
+            shift.AddNoise(35f);
+            Message("Salah. Terminal menjerit!");
+            return false;
+        }
+        terminal.solved = true;
+        terminal.SetScreen(Color.green);
+        solved++;
+        if (terminal.puzzle.kind == "lever") checkpoint = terminal;
+        ClosePuzzle();
+        sound.Play("ding");
+        if (Remaining == 0)
+        {
+            level.exit.SetOpen();
+            Message("Semua terminal selesai. Pintu keluar terbuka!", 6f);
+        }
+        else Message("Terminal selesai. Sisa " + Remaining + ".");
+        return true;
+    }
+
+    public void UseExit()
+    {
+        if (Remaining > 0) { sound.Play("door", 0.5f); return; }
+        if (shift.currentShift == ShiftData.LastShift) SetState(GameState.VoiceCode);
+        else FinishShift();
+    }
+
+    void FinishShift()
+    {
+        int from = shift.currentShift;
+        int to = ShiftData.NextShift(from, save.speedrun);
+        while (shift.currentShift < to) shift.AdvanceShift();
+        save.shift = to;
+        SaveShift.Write(save);
+        // GDD: nights 100 and 250 look like the end of the game.
+        bool fakeEnd = (from <= 100 && to > 100) || (from <= 250 && to > 250);
+        if (fakeEnd) SetState(GameState.Credits);
+        else LoadShift(to);
+    }
+
+    public void AfterCredits() => LoadShift(save.shift);
+
+    public void SubmitVoiceCode(string code)
+    {
+        shift.AdvanceShift(); // logs the checklist at night 365
+        TrueEnding = save.HasAll && code == ShiftData.VoiceCode(save.runSeed);
+        if (TrueEnding) save.trueEnding = true;
+        // The cycle repeats and keeps the items, so missing ones can still be found.
+        save.shift = 1;
+        SaveShift.Write(save);
+        Destroy(level.gameObject);
+        SetState(GameState.Ending);
+    }
+
+    public void Caught()
+    {
+        if (invincible || State == GameState.Caught) return;
+        StartCoroutine(CaughtRoutine());
+    }
+
+    IEnumerator CaughtRoutine()
+    {
+        if (State == GameState.Puzzle) ClosePuzzle();
+        SetState(GameState.Caught);
+        sound.Play("scream");
+        for (float t = 0f; t < 1.6f; t += Time.deltaTime)
+        {
+            level.monster.Pounce(player.cam.transform);
+            yield return null;
+        }
+        if (checkpoint == null) { LoadShift(shift.currentShift); yield break; }
+
+        var ring = level.maze.Ring;
+        int at = ring.IndexOf(checkpoint.cell);
+        Vector3 ahead = Level.Center(ring[(at + 1) % ring.Count]) - Level.Center(checkpoint.cell);
+        player.Place(Level.Center(checkpoint.cell) + Vector3.up * 0.05f, Quaternion.LookRotation(ahead).eulerAngles.y);
+        level.monster.ResetTo(ring[(at - 6 + ring.Count) % ring.Count], 3f);
+        shift.noiseLevel = 0f;
+        SetState(GameState.Playing);
+        Message("Checkpoint dimuat. LARI!");
+    }
+}
