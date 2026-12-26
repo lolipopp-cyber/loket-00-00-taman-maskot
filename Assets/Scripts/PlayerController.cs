@@ -70,11 +70,11 @@ public class PlayerController : MonoBehaviour
         {
             Target = null;
             cam.transform.localPosition = Vector3.up * 1.6f;
-            if (Input.GetKeyDown(KeyCode.E)) LeaveLocker();
+            if (GameInput.InteractDown) LeaveLocker();
             return;
         }
         Move();
-        if (Input.GetKeyDown(KeyCode.F)) flashlight.enabled = !flashlight.enabled;
+        if (GameInput.TorchDown) flashlight.enabled = !flashlight.enabled;
         FindTarget();
     }
 
@@ -82,19 +82,21 @@ public class PlayerController : MonoBehaviour
     {
         if (botVelocity.HasValue) return;
         float s = game.Sensitivity;
-        transform.Rotate(0f, Input.GetAxisRaw("Mouse X") * s, 0f);
-        pitch = Mathf.Clamp(pitch - Input.GetAxisRaw("Mouse Y") * s, -85f, 85f);
+        Vector2 look = GameInput.Look;
+        transform.Rotate(0f, look.x * s, 0f);
+        pitch = Mathf.Clamp(pitch - look.y * s, -85f, 85f);
         cam.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
     }
 
     void Move()
     {
-        Vector3 wish = Vector3.ClampMagnitude(transform.right * Input.GetAxisRaw("Horizontal") + transform.forward * Input.GetAxisRaw("Vertical"), 1f);
+        Vector2 stick = GameInput.Move;
+        Vector3 wish = Vector3.ClampMagnitude(transform.right * stick.x + transform.forward * stick.y, 1f);
         bool moving = wish.sqrMagnitude > 0.01f;
-        bool crouch = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C);
+        bool crouch = GameInput.Crouch;
         if (Stamina <= 0f) exhausted = true;
         if (Stamina > 0.3f) exhausted = false;
-        bool sprint = moving && !crouch && !exhausted && Input.GetKey(KeyCode.LeftShift);
+        bool sprint = moving && !crouch && !exhausted && GameInput.Sprint;
         CurrentGait = !moving ? Gait.Still : crouch ? Gait.Crouch : sprint ? Gait.Sprint : Gait.Walk;
         Stamina = Mathf.Clamp01(Stamina + Time.deltaTime * (sprint ? -1f / 6f : 0.1f));
 
@@ -136,10 +138,10 @@ public class PlayerController : MonoBehaviour
 
         if (Target.HoldTime <= 0f)
         {
-            if (Input.GetKeyDown(KeyCode.E)) Target.Interact(game);
+            if (GameInput.InteractDown) Target.Interact(game);
             return;
         }
-        HoldProgress = Input.GetKey(KeyCode.E) ? HoldProgress + Time.deltaTime / Target.HoldTime : 0f;
+        HoldProgress = GameInput.InteractHeld ? HoldProgress + Time.deltaTime / Target.HoldTime : 0f;
         if (HoldProgress >= 1f)
         {
             HoldProgress = 0f;

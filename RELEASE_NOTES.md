@@ -4,7 +4,7 @@ Horror first-person dengan teka-teki absurd dan kejar-kejaran. Terminal bus yang
 
 > Build ini lolos kompilasi, tetapi belum dimainkan atau diuji. Laporkan bug lewat tab Issues.
 
-## Cara memasang
+## Cara memasang di Windows
 
 1. Unduh `Loket-00-00-Taman-Maskot-Windows.zip`.
 2. Ekstrak semua isinya ke satu folder.
@@ -12,9 +12,19 @@ Horror first-person dengan teka-teki absurd dan kejar-kejaran. Terminal bus yang
 
 Windows SmartScreen bisa muncul karena aplikasi ini tidak ditandatangani.
 
+## Cara memasang di Android
+
+1. Unduh `Loket-00-00-Taman-Maskot-Android.apk` di HP.
+2. Buka file itu dan izinkan pemasangan dari sumber ini jika diminta.
+3. Butuh HP ARM 64-bit.
+
+APK ini memakai tanda tangan debug, jadi Play Protect bisa memberi peringatan. Paket bawaan Unity menambahkan izin internet dan pembelian (BILLING). Game tidak memakai keduanya.
+
 ## Cara bermain
 
 Selesaikan semua terminal di setiap shift, lalu capai pintu keluar. Lari menaikkan kebisingan. Saat meter mencapai batas, monster mengejar.
+
+Kontrol PC:
 
 - **WASD + mouse**: gerak dan melihat
 - **Shift**: lari (berisik)
@@ -22,6 +32,8 @@ Selesaikan semua terminal di setiap shift, lalu capai pintu keluar. Lari menaikk
 - **E**: interaksi, tahan untuk tuas, sembunyi di loker
 - **F**: senter
 - **Esc**: jeda atau tutup terminal
+
+Kontrol Android: geser sisi kiri layar untuk bergerak dan sisi kanan untuk melihat. Tombol **E**, **LARI**, **JONGKOK**, **SENTER**, dan **JEDA** ada di layar.
 
 **Mode Normal** berisi 365 malam. **Tester Speedrun** berisi 15 malam dan melewati semua lapisan.
 

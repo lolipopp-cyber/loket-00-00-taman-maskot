@@ -27,6 +27,14 @@ Game horror first-person dengan teka-teki absurd, noise stealth, dan kejar-kejar
 & "C:\Program Files\Unity\Hub\Editor\6000.0.85f2\Editor\Unity.exe" -batchmode -nographics -quit -projectPath . -buildWindows64Player "Build/Loket0000TamanMaskot.exe" -logFile build.log
 ```
 
+## Build Android
+
+Butuh modul Android Build Support, SDK/NDK, dan OpenJDK. Dari editor, pilih **Loket > Build Android APK**. Dari terminal:
+
+```powershell
+& "C:\Program Files\Unity\Hub\Editor\6000.0.85f2\Editor\Unity.exe" -batchmode -nographics -projectPath . -buildTarget Android -executeMethod AndroidBuild.Run -logFile android.log
+```
+
 ## Tes
 
 - Tes logika: **Window > General > Test Runner > EditMode**.
@@ -37,6 +45,7 @@ Game horror first-person dengan teka-teki absurd, noise stealth, dan kejar-kejar
 | Lokasi | Isi |
 | --- | --- |
 | `Assets/Scripts/SceneBootstrap.cs` | Nomor shift, noise meter, status kejaran |
+| `Assets/Scripts/GameInput.cs`, `TouchControls.cs` | Input PC dan kontrol sentuh Android |
 | `Assets/Scripts/NoiseSystem.cs` | Kebisingan dari gerakan pemain |
 | `Assets/Scripts/Monster.cs`, `MonsterFactory.cs` | AI pengejar dan bentuk lima maskot |
 | `Assets/Scripts/Puzzle.cs`, `Interactables.cs` | Teka-teki dan pemicunya |

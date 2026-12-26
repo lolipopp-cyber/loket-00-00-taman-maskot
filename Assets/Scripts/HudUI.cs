@@ -98,14 +98,14 @@ public class HudUI : MonoBehaviour
         if (Button(y + 56f, "Tester Speedrun (15 malam)")) game.NewGame(true, System.Environment.TickCount);
         if (Button(y + 112f, "Keluar")) Application.Quit();
         Settings(y + 178f);
-        Text(540f, 140f, "WASD gerak   |   Shift lari (berisik)   |   Ctrl/C jongkok (senyap)\nE interaksi / sembunyi   |   F senter   |   Esc jeda\n\n" +
+        Text(540f, 140f, (GameInput.Touch ? "Kiri layar: gerak   |   Kanan layar: lihat\nE: interaksi / sembunyi, tahan untuk tuas   |   LARI: berisik   |   JONGKOK: senyap\n\n" : "WASD gerak   |   Shift lari (berisik)   |   Ctrl/C jongkok (senyap)\nE interaksi / sembunyi   |   F senter   |   Esc jeda\n\n") +
                          "Selesaikan semua terminal, lalu capai pintu keluar. Permainan baru menimpa save lama.", body);
         if (game.Notice != "") Text(500f, 30f, game.Notice, body);
     }
 
     void Settings(float y)
     {
-        GUI.Label(new Rect(W / 2f - 190f, y, 170f, 26f), "Sensitivitas mouse", small);
+        GUI.Label(new Rect(W / 2f - 190f, y, 170f, 26f), GameInput.Touch ? "Sensitivitas layar" : "Sensitivitas mouse", small);
         float s = GUI.HorizontalSlider(new Rect(W / 2f, y + 6f, 190f, 20f), game.Sensitivity, 0.3f, 6f);
         GUI.Label(new Rect(W / 2f - 190f, y + 30f, 170f, 26f), "Volume", small);
         float v = GUI.HorizontalSlider(new Rect(W / 2f, y + 36f, 190f, 20f), AudioListener.volume, 0f, 1f);
@@ -138,8 +138,9 @@ public class HudUI : MonoBehaviour
         float noise = game.shift.noiseLevel;
         GUI.Label(new Rect(20f, 14f, 600f, 60f), "Malam " + game.shift.currentShift + " / 365\n" + game.Layer.name, small);
         GUI.Label(new Rect(W - 300f, 14f, 280f, 80f), "Terminal tersisa: " + game.Remaining + "\nCap Musim: " + game.save.CapCount + "/12\nPita Rusak: " + game.save.TapeCount + "/7", small);
-        Bar(20f, H - 76f, "Kebisingan", noise / 100f, noise >= game.shift.bubuToaTriggerThreshold ? Color.red : new Color(1f, 0.75f, 0.2f));
-        Bar(20f, H - 30f, "Stamina", p.Stamina, new Color(0.4f, 0.8f, 1f));
+        // On touch screens the stick covers the lower left corner.
+        Bar(20f, GameInput.Touch ? 124f : H - 76f, "Kebisingan", noise / 100f, noise >= game.shift.bubuToaTriggerThreshold ? Color.red : new Color(1f, 0.75f, 0.2f));
+        Bar(20f, GameInput.Touch ? 170f : H - 30f, "Stamina", p.Stamina, new Color(0.4f, 0.8f, 1f));
         if (game.shift.isBeingChased) GUI.Label(new Rect(20f, 60f, 300f, 30f), "<color=red><b>DIKEJAR!</b></color>", small);
         if (game.Notice != "") Text(110f, 70f, game.Notice, body);
         if (game.State != GameState.Playing) return;
@@ -193,7 +194,8 @@ public class HudUI : MonoBehaviour
                 if (Keypad(390f, puzzle.answer.Length)) { game.Submit(input); return; }
                 break;
         }
-        Text(560f, 30f, "Esc: tutup. Monster tetap bergerak!", small);
+        Text(560f, 30f, "Monster tetap bergerak!", small);
+        if (GUI.Button(new Rect(W / 2f + 300f, 540f, 140f, 46f), "Tutup", button)) game.ClosePuzzle();
     }
 
     string Typed(int length) => input.PadRight(length, '_');
@@ -220,6 +222,7 @@ public class HudUI : MonoBehaviour
         Text(130f, 60f, "SIDANG LOKET -00:00", title);
         Text(200f, 80f, "Sebutkan Kode Suara dari malam pertama (4 angka).", body);
         Text(280f, 90f, Typed(4), digits);
+        if (Button(560f, "Kembali", 200f)) { game.CloseVoiceCode(); return; }
         if (!Keypad(400f, 4)) return;
         string code = input;
         input = "";

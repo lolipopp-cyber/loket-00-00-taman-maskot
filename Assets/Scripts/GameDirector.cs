@@ -1,5 +1,7 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 public enum GameState { Menu, Playing, Puzzle, VoiceCode, Paused, Caught, Credits, Ending }
 
@@ -40,7 +42,23 @@ public class GameDirector : MonoBehaviour
         data = ShiftData.Parse(layersJson.text);
         Sensitivity = PlayerPrefs.GetFloat("sensitivity", 2f);
         AudioListener.volume = PlayerPrefs.GetFloat("volume", 0.8f);
+        if (GameInput.Touch) SetupMobile();
         SetState(GameState.Menu);
+    }
+
+    /// <summary>Touch controls and lighter rendering for phones.</summary>
+    void SetupMobile()
+    {
+        gameObject.AddComponent<TouchControls>().game = this;
+        Application.targetFrameRate = 60;
+        Screen.sleepTimeout = SleepTimeout.NeverSleep;
+        player.flashlight.shadows = LightShadows.Hard;
+        if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
+        {
+            urp.renderScale = 0.7f;
+            urp.msaaSampleCount = 1;
+            urp.maxAdditionalLightsCount = 4;
+        }
     }
 
     void SetState(GameState state)
@@ -107,7 +125,7 @@ public class GameDirector : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Escape))
         {
             if (State == GameState.Puzzle) ClosePuzzle();
-            else if (State == GameState.VoiceCode) SetState(GameState.Playing);
+            else if (State == GameState.VoiceCode) CloseVoiceCode();
             else if (State == GameState.Playing) SetPaused(true);
             else if (State == GameState.Paused) SetPaused(false);
         }
@@ -120,6 +138,8 @@ public class GameDirector : MonoBehaviour
         }
         if (Layer.monster == "Raja") CheckIdle();
     }
+
+    public void CloseVoiceCode() => SetState(GameState.Playing);
 
     public void SetPaused(bool paused)
     {
