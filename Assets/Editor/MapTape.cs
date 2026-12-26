@@ -78,7 +78,7 @@ public static partial class ArtStudio
             Star(mimic, V(-9f, 0f, 14.4f), 150f);
             Film("tape1_c", V(-6.2f, 2.5f, 9.6f), V(-6.6f, 2.4f, 10.4f), V(-9f, 1.35f, 14.4f), V(-9f, 1.5f, 14.4f), 0f, true, t => mimic.Pose(MascotAnimator.Idle, t < 4f ? 0f : 2.65f));
             mimic.gameObject.SetActive(false);
-            Film("tape1_d", V(-14.2f, 2.4f, 24.6f), V(-14.5f, 2.2f, 24.2f), V(-17.6f, 1.0f, 21.5f), V(-17.6f, 1.2f, 21.5f), 0f, false);
+            Film("tape1_d", V(-13.4f, 2.1f, 19.9f), V(-14.6f, 1.8f, 20.7f), V(-17.75f, 1.0f, 21.5f), V(-17.75f, 1.1f, 21.5f), 0f, true);
 
             // Chapter 2: a worker with a camera
             Scene(3);
@@ -97,7 +97,7 @@ public static partial class ArtStudio
             Film("secret_d", V(-32.4f, 1.6f, 11.3f), V(-31.4f, 1.5f, 11.4f), V(-36.4f, 1.6f, 11.3f), V(-34f, 1.9f, 11.3f), 1.1f, true, t =>
             {
                 if (t < 2.2f) { mimic.Pose(MascotAnimator.Reveal, Mathf.Min(t, 1.9f)); return; }
-                mimic.transform.position = V(Mathf.Lerp(-36.4f, -32.6f, (t - 2.2f) / 1.6f), 0f, 11.3f);
+                mimic.transform.position = V(Mathf.Lerp(-36.4f, -33.3f, (t - 2.2f) / 1.6f), 0f, 11.3f);
                 mimic.Pose(MascotAnimator.Run, (t - 2.2f) % 0.6f);
             });
 

@@ -8,8 +8,10 @@ Assets/Audio/SFX and from a synthesized radio.
 """
 import json
 import os
+import re
 import subprocess
 import sys
+import textwrap
 import wave
 
 import numpy as np
@@ -169,13 +171,17 @@ def write(name, scenes, clock, cues, voices=()):
 
 
 def parts(line):
-    """Short subtitles with at most two rows. Each stays as long as its share of the letters."""
-    words, rows = line['text'].split(), ['']
-    for w in words:
-        if len(rows[-1]) + len(w) > 44:
-            rows.append('')
-        rows[-1] = (rows[-1] + ' ' + w).strip()
-    pages = ['\n'.join(rows[i:i + 2]) for i in range(0, len(rows), 2)]
+    """Short subtitles with at most two rows, cut at the end of a sentence where possible. Each stays as long as its share of the letters."""
+    pages = []
+    for sentence in re.split(r'(?<=[.?!])\s+', line['text']):
+        rows = textwrap.wrap(sentence, 46)
+        blocks = [rows[i:i + 2] for i in range(0, len(rows), 2)]
+        joined = textwrap.wrap(' '.join(pages[-1] + rows), 46) if pages else []
+        if joined and len(blocks) == 1 and len(joined) <= 2:
+            pages[-1] = joined
+        else:
+            pages += blocks
+    pages = ['\n'.join(p) for p in pages]
     ends = np.cumsum([len(p) + 6 for p in pages]) / sum(len(p) + 6 for p in pages) * line['seconds']
     return lambda t: pages[min(int(np.searchsorted(ends, t)), len(pages) - 1)] if t < line['seconds'] + 0.3 else ''
 

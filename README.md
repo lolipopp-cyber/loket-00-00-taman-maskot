@@ -59,6 +59,7 @@ Progress is stored in `midnight-booth.json` in the folder `%USERPROFILE%\AppData
 - Logic tests: **Window > General > Test Runner > EditMode**.
 - The whole story, walked by the real character controller: `-executeMethod ArtStudio.CheckMap`.
 - One full speedrun in the built game: start the program with `-batchmode -nographics -autotest -logFile autotest.log`. Exit code 0 means passed.
+- The whole story in the built game, in real time: `-autotest-story -shots FOLDER -logFile story.log`.
 
 ## Structure
 

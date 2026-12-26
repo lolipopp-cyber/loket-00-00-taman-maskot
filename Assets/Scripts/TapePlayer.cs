@@ -14,6 +14,8 @@ public class TapePlayer : MonoBehaviour
     /// <summary>The picture covers the screen.</summary>
     public bool Full { get; private set; }
     public bool Running { get; private set; }
+    /// <summary>The decoder delivers pictures.</summary>
+    public bool Showing => player != null && player.isPlaying && player.frame > 0;
 
     VideoPlayer player;
     Action done;

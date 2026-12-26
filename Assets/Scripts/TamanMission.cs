@@ -104,6 +104,16 @@ public class TamanMission : MonoBehaviour
         yield return Prototype;
     }
 
+    /// <summary>The monster that patrols this sector. Null while it sleeps.</summary>
+    public PatrolHunter Hunter
+    {
+        get
+        {
+            foreach (var h in new[] { Bubu, Crawler, Warden, Prototype }) if (h.gameObject.activeSelf) return h;
+            return null;
+        }
+    }
+
     /// <summary>The closest monster, for the hiding places and the torch. Null while none is awake.</summary>
     public IHunter Nearest
     {
